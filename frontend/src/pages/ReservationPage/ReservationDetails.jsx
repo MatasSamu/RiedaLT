@@ -1,107 +1,17 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import {
-  getReservationById,
-  cancelReservation,
-} from "../../services/reservationService";
-import { getCars } from "../../services/carService";
+import { useEffect, useState } from "react";
+import { Link, useParams, useLocation } from "react-router-dom";
+import { getDbReservation, cancelPending } from "../../services/reservationApi";
 import "./Reservation.css";
-
-function ReservationDetails() {
+export default function ReservationDetails() {
   const { id } = useParams();
-
-  const [reservation, setReservation] = useState(() => getReservationById(id));
-
+  const location = useLocation();
+  const [r, setR] = useState(null);
   const [error, setError] = useState("");
-
-  if (!reservation) {
-    return (
-      <main className="page-container">
-        <h1>Rezervacija nerasta</h1>
-        <Link to="/reservations" className="reservation-back-link">
-          Grįžti į rezervacijas
-        </Link>
-      </main>
-    );
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { getDbReservation(id).then(setR).catch(e => setError(e.message)); }, [id]);
+  async function cancel() {
+    if (!window.confirm("Atšaukti neapmokėtą rezervaciją?")) return;
+    setBusy(true); try { await cancelPending(id); setR(await getDbReservation(id)); } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
-
-  const car = getCars().find((item) => item.id === reservation.carId);
-
-  const start = new Date(`${reservation.startDate}T00:00:00Z`);
-  const end = new Date(`${reservation.endDate}T00:00:00Z`);
-
-  const rentalDays = (end - start) / (1000 * 60 * 60 * 24);
-
-  function handleCancel() {
-    const confirmed = window.confirm(
-      "Ar tikrai norite atšaukti šią rezervaciją?",
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      cancelReservation(reservation.id);
-      setReservation(getReservationById(id));
-      setError("");
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  return (
-    <main className="page-container">
-      <h1>Rezervacijos informacija</h1>
-
-      <div className="reservation-card">
-        <div className="reservation-info">
-          <h2>{car ? `${car.brand} ${car.model}` : "Automobilis nerastas"}</h2>
-
-          {car && <p>Pagaminimo metai: {car.year}</p>}
-
-          <p>Rezervacijos numeris: #{reservation.id}</p>
-
-          <p>Nuomos pradžia: {reservation.startDate}</p>
-          <p>Nuomos pabaiga: {reservation.endDate}</p>
-
-          <p>Nuomos dienos: {rentalDays}</p>
-
-          {car && <p>Kaina už parą: {car.pricePerDay} €</p>}
-
-          <p>
-            Bendra kaina: <strong>{reservation.totalPrice} €</strong>
-          </p>
-
-          <span
-            className={`reservation-status ${
-              reservation.status === "Atšaukta" ? "cancelled" : "confirmed"
-            }`}
-          >
-            {reservation.status}
-          </span>
-        </div>
-      </div>
-
-      {error && <p className="error-message">{error}</p>}
-
-      <div className="reservation-actions">
-        <Link to="/reservations" className="reservation-details-button">
-          Grįžti į rezervacijas
-        </Link>
-
-        {reservation.status !== "Atšaukta" && (
-          <button
-            type="button"
-            className="reservation-cancel-button"
-            onClick={handleCancel}
-          >
-            Atšaukti rezervaciją
-          </button>
-        )}
-      </div>
-    </main>
-  );
+  return <main className="page-container"><h1>Rezervacijos informacija</h1>{location.state?.message && <p role="status">{location.state.message}</p>}{error && <p className="error-message">{error}</p>}{r && <div className="reservation-card"><div className="reservation-info"><h2>{r.carName}</h2><p>{r.number}</p><p>{r.startDate} – {r.endDate}</p><p>Paėmimas: {r.pickupLocation}</p><p>Grąžinimas: {r.returnLocation}</p><p>{r.status}</p>{r.services.map(s => <p key={s.serviceId}>{s.name} × {s.quantity}: {s.totalPrice.toFixed(2)} €</p>)}<strong>{r.totalPrice.toFixed(2)} €</strong></div>{r.statusId === 5 && r.startDate >= new Date().toLocaleDateString("sv-SE") && <Link className="reservation-details-button" to={`/reservations/${r.id}/edit`}>Redaguoti</Link>}{r.statusId === 5 && <div className="reservation-actions"><Link to={`/payment?reservationId=${id}`}>Apmokėti</Link><button disabled={busy} onClick={cancel}>Atšaukti</button></div>}</div>}<Link to="/reservations">Grįžti į rezervacijas</Link></main>;
 }
-
-export default ReservationDetails;

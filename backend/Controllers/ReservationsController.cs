@@ -29,8 +29,8 @@ public class ReservationsController(RiedaLtContext db, PriceCalculationService p
         totalPrice = r.BendraKaina, status = r.BūsenaNavigation.Name, statusId = r.Būsena,
         services = r.RezervacijosPaslauga.Select(s => new { serviceId = s.FkPaslaugaidPaslauga, name = s.FkPaslaugaidPaslaugaNavigation.Pavadinimas, quantity = s.Kiekis, totalPrice = s.Kaina })
     };
-    private Task<bool> Overlaps(int carId, DateTime start, DateTime end) => db.Set<Rezervacija>().AnyAsync(r =>
-        r.FkAutomobilisidAutomobilis == carId && (r.Būsena == 1 || r.Būsena == 2 || r.Būsena == 5) && r.Pradžia < end && r.Pabaiga > start);
+    private Task<bool> Overlaps(int carId, DateTime start, DateTime end, int? excludeId = null) => db.Set<Rezervacija>().AnyAsync(r =>
+        (excludeId == null || r.IdRezervacija != excludeId) && r.FkAutomobilisidAutomobilis == carId && (r.Būsena == 1 || r.Būsena == 2 || r.Būsena == 5) && r.Pradžia < end && r.Pabaiga > start);
 
     [HttpGet]
     public async Task<IActionResult> List() => Ok((await Details(Mine()).AsNoTracking().OrderByDescending(r => r.IdRezervacija).ToListAsync()).Select(Map));
@@ -41,12 +41,13 @@ public class ReservationsController(RiedaLtContext db, PriceCalculationService p
         return r == null ? NotFound(new { message = "Rezervacija nerasta." }) : Ok(Map(r));
     }
     [HttpGet("availability")]
-    public async Task<IActionResult> Availability(int carId, DateOnly startDate, DateOnly endDate)
+    public async Task<IActionResult> Availability(int carId, DateOnly startDate, DateOnly endDate, int? reservationId = null)
     {
         if (startDate < DateOnly.FromDateTime(DateTime.Today) || endDate <= startDate) return BadRequest(new { message = "Neteisingos datos." });
+        if (reservationId.HasValue && !await Mine().AnyAsync(r => r.IdRezervacija == reservationId && r.FkAutomobilisidAutomobilis == carId)) return NotFound();
         var car = await db.Set<Automobilis>().FindAsync(carId);
         if (car == null) return NotFound(new { message = "Automobilis nerastas." });
-        return Ok(new { available = car.Būsena is 1 or 2 && !await Overlaps(carId, startDate.ToDateTime(TimeOnly.MinValue), endDate.ToDateTime(TimeOnly.MinValue)) });
+        return Ok(new { available = car.Būsena is 1 or 2 && !await Overlaps(carId, startDate.ToDateTime(TimeOnly.MinValue), endDate.ToDateTime(TimeOnly.MinValue), reservationId) });
     }
     [HttpPost]
     public async Task<IActionResult> Create(CreateReservationRequest request)
@@ -77,6 +78,37 @@ public class ReservationsController(RiedaLtContext db, PriceCalculationService p
         } catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
           catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
           catch (DbUpdateException) { return Conflict(new { message = "Rezervacijos išsaugoti nepavyko. Bandykite dar kartą." }); }
+    }
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Edit(int id, CreateReservationRequest request)
+    {
+        if (!Cities.Contains(request.PickupLocation) || !Cities.Contains(request.ReturnLocation)) return BadRequest(new { message = "Neteisingos vietos." });
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        try
+        {
+            var r = await Mine().Include(x => x.RezervacijosPaslauga).FirstOrDefaultAsync(x => x.IdRezervacija == id);
+            if (r == null) return NotFound(new { message = "Rezervacija nerasta." });
+            if (r.Būsena != 5 || r.Pradžia < DateTime.Today) return Conflict(new { message = "Rezervacijos redaguoti negalima." });
+            if (request.CarId != r.FkAutomobilisidAutomobilis) return BadRequest(new { message = "Automobilio keisti negalima." });
+            var price = await pricing.CalculateAsync(request);
+            if (price.TotalPrice != request.ExpectedTotalPrice) return Conflict(new { message = "Kaina pasikeitė. Perskaičiuokite kainą." });
+            var start = request.StartDate.ToDateTime(TimeOnly.MinValue);
+            var end = request.EndDate.ToDateTime(TimeOnly.MinValue);
+            var car = await db.Set<Automobilis>().FindAsync(request.CarId);
+            if (car == null || car.Būsena is not (1 or 2) || await Overlaps(request.CarId, start, end, id)) return Conflict(new { message = "Automobilis pasirinktomis datomis nepasiekiamas." });
+            db.RemoveRange(r.RezervacijosPaslauga.ToList());
+            r.RezervacijosPaslauga.Clear();
+            foreach (var service in price.Services)
+                r.RezervacijosPaslauga.Add(new RezervacijosPaslauga { FkPaslaugaidPaslauga = service.ServiceId, Kiekis = service.Quantity, Kaina = service.TotalPrice });
+            r.Pradžia = start; r.Pabaiga = end; r.BendraKaina = price.TotalPrice;
+            r.PaėmimoVieta = request.PickupLocation; r.GrąžinimoVieta = request.ReturnLocation;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Ok(new { id, message = "Rezervacija atnaujinta." });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (DbUpdateException) { return Conflict(new { message = "Pakeitimų išsaugoti nepavyko." }); }
     }
     [HttpPost("{id:int}/demo-payment")]
     public async Task<IActionResult> Pay(int id)
