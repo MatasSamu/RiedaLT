@@ -5,29 +5,31 @@ using RiedaLT.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Duomenų bazė
 builder.Services.AddDbContext<RiedaLtContext>(options =>
     options.UseMySQL(
         builder.Configuration.GetConnectionString("RiedaLT")
         ?? throw new InvalidOperationException(
-            "Database connection string is missing.")));
+            "Database connection string is missing."
+        )
+    )
+);
 
-// Servisai
-builder.Services.AddScoped<AuthService>();
-
-// Kontroleriai
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// Autentifikacija
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<PriceCalculationService>();
+
 builder.Services
     .AddAuthentication(
-        CookieAuthenticationDefaults.AuthenticationScheme)
+        CookieAuthenticationDefaults.AuthenticationScheme
+    )
     .AddCookie(options =>
     {
         options.Cookie.Name = "RiedaLT.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
+
         options.Cookie.SecurePolicy =
             CookieSecurePolicy.SameAsRequest;
 
@@ -49,13 +51,11 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-// CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
     {
-        policy
-            .WithOrigins("http://localhost:5173")
+        policy.WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -81,19 +81,18 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Duomenų bazės testavimas
 app.MapGet("/api/db-test/data",
     async (RiedaLtContext db) =>
 {
     var data = await db.Database
         .SqlQueryRaw<string>(
-            "SELECT name AS Value FROM `rezervacijos_būsena`")
+            "SELECT name AS Value FROM `rezervacijos_būsena`"
+        )
         .ToListAsync();
 
     return Results.Ok(data);
 });
 
-// Testinių paskyrų sukūrimas
 if (app.Environment.IsDevelopment() &&
     args.Contains("--seed-demo"))
 {

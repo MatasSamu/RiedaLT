@@ -1,13 +1,14 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getCurrentUser } from "../../services/authService";
-import {
-  calculateRentalPrice,
-  createReservation,
-} from "../../services/reservationService";
+import { createReservation } from "../../services/reservationService";
 import { validateDiscountCode } from "../../services/discountService";
 import { getCars } from "../../services/carService";
+import {
+  calculatePrice,
+  applyPriceDiscount,
+} from "../../services/pricingService";
+import PriceSummary from "../../components/PriceSummary";
 import "./Payment.css";
 
 function Payment() {
@@ -15,72 +16,105 @@ function Payment() {
   const navigate = useNavigate();
 
   const reservation = location.state;
+
+  const [price, setPrice] = useState(null);
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [error, setError] = useState("");
+  const [priceError, setPriceError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [isPaying, setIsPaying] = useState(false);
 
-  if (
-    !reservation ||
-    !reservation.carId ||
-    !reservation.startDate ||
-    !reservation.endDate
-  ) {
+  useEffect(() => {
+    if (
+      !reservation?.carId ||
+      !reservation?.startDate ||
+      !reservation?.endDate
+    ) {
+      return;
+    }
+
+    let active = true;
+
+    async function loadPrice() {
+      try {
+        const result = await calculatePrice({
+          carId: reservation.carId,
+          startDate: reservation.startDate,
+          endDate: reservation.endDate,
+          services: reservation.services || [],
+        });
+
+        const discount = reservation.discountCode
+          ? validateDiscountCode(reservation.discountCode)
+          : null;
+
+        if (active) {
+          setPrice(result);
+          setDiscountAmount(Number(discount?.amount || 0));
+        }
+      } catch (err) {
+        if (active) {
+          setPriceError(err.message);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadPrice();
+
+    return () => {
+      active = false;
+    };
+  }, [reservation]);
+
+  if (!reservation?.carId || !reservation?.startDate || !reservation?.endDate) {
     return (
       <main className="page-container">
         <h1>Mokėjimo informacija nerasta</h1>
+
         <p>Pirmiausia pasirinkite automobilį ir nuomos datas.</p>
+
         <Link to="/cars">Grįžti į automobilius</Link>
       </main>
     );
   }
 
-  const car = getCars().find(
-    (item) => item.id === Number(reservation.carId)
-  );
+  const car = getCars().find((item) => item.id === Number(reservation.carId));
 
-  let totalPrice = 0;
-  let priceError = "";
+  const totalPrice = price
+    ? applyPriceDiscount(price.totalPrice, discountAmount)
+    : 0;
 
-  try {
-    const originalPrice = calculateRentalPrice(
-      reservation.carId,
-      reservation.startDate,
-      reservation.endDate
-    );
+  const priceChanged = price !== null && reservation.totalPrice !== totalPrice;
 
-    const discount = reservation.discountCode
-      ? validateDiscountCode(reservation.discountCode)
-      : null;
-
-    totalPrice = Math.round(
-      originalPrice * (1 - (discount?.amount || 0) / 100) * 100
-    ) / 100;
-  } catch (err) {
-    priceError = err.message;
-  }
-
-  function handlePayment(e) {
-    e.preventDefault();
+  async function handlePayment(event) {
+    event.preventDefault();
     setError("");
 
-    if (isPaying) return;
+    if (isPaying || loading || !price || priceChanged) {
+      return;
+    }
 
     setIsPaying(true);
 
     try {
       const user = getCurrentUser();
 
-      if (!user) {
-        throw new Error("Norėdami sumokėti, prisijunkite.");
+      if (!user || user.role !== "customer") {
+        throw new Error("Norėdami sumokėti, prisijunkite kaip klientas.");
       }
 
-      // Tik čia išsaugoma rezervacija.
-      // Mokėjimas yra tik demonstracinis.
-      createReservation({
+      await createReservation({
         userId: user.id,
         carId: reservation.carId,
         startDate: reservation.startDate,
         endDate: reservation.endDate,
+        services: reservation.services || [],
         discountCode: reservation.discountCode || "",
+        expectedTotalPrice: totalPrice,
       });
 
       navigate("/reservations", { replace: true });
@@ -95,7 +129,9 @@ function Payment() {
       <div className="page-heading">
         <div>
           <p className="home-subtitle">REZERVACIJOS APMOKĖJIMAS</p>
+
           <h1>Mokėjimas</h1>
+
           <p className="page-description">
             Patikrinkite rezervacijos informaciją ir patvirtinkite mokėjimą.
           </p>
@@ -107,9 +143,8 @@ function Payment() {
 
         <div className="payment-row">
           <span>Automobilis</span>
-          <strong>
-            {car ? `${car.brand} ${car.model}` : "Nerastas"}
-          </strong>
+
+          <strong>{car ? `${car.brand} ${car.model}` : "Nerastas"}</strong>
         </div>
 
         <div className="payment-row">
@@ -129,9 +164,20 @@ function Payment() {
           </div>
         )}
 
+        {loading && <p>Tikrinama nuomos kaina...</p>}
+
+        <PriceSummary price={price} discountAmount={discountAmount} />
+
+        {priceChanged && (
+          <p className="error-message">
+            Nuomos kaina pasikeitė. Grįžkite į rezervacijos formą ir
+            patvirtinkite naują kainą.
+          </p>
+        )}
+
         <div className="payment-total">
           <span>Mokėtina suma</span>
-          <strong>{totalPrice.toFixed(2)} €</strong>
+          <strong>{price ? `${totalPrice.toFixed(2)} €` : "–"}</strong>
         </div>
 
         <form onSubmit={handlePayment}>
@@ -142,30 +188,31 @@ function Payment() {
             Banko kortelės duomenų įvesti nereikia.
           </p>
 
-          {priceError && (
-            <p className="error-message">{priceError}</p>
-          )}
+          {priceError && <p className="error-message">{priceError}</p>}
 
-          {error && (
-            <p className="error-message">{error}</p>
-          )}
+          {error && <p className="error-message">{error}</p>}
 
           <button
             type="submit"
             className="primary-button payment-button"
-            disabled={isPaying || !!priceError || !car}
+            disabled={
+              isPaying ||
+              loading ||
+              !!priceError ||
+              !car ||
+              !price ||
+              priceChanged
+            }
           >
-            {isPaying
-              ? "Vykdoma..."
-              : `Sumokėti ${totalPrice.toFixed(2)} €`}
+            {isPaying ? "Vykdoma..." : `Sumokėti ${totalPrice.toFixed(2)} €`}
           </button>
         </form>
 
         <Link
-          to="/cars"
+          to={`/reservations/new?carId=${reservation.carId}`}
           className="payment-back-link"
         >
-          Grįžti į automobilius
+          Grįžti į rezervacijos formą
         </Link>
       </div>
     </main>

@@ -1,11 +1,17 @@
-
 import { initialReservations } from "../data/mockReservations";
 import { getCars } from "./carService";
-import { validateDiscountCode, getDiscountCodes, saveDiscountCodes } from "./discountService";
+import {
+  validateDiscountCode,
+  getDiscountCodes,
+  saveDiscountCodes,
+} from "./discountService";
+import {
+  calculatePrice,
+  applyPriceDiscount,
+} from "./pricingService";
 
 const STORAGE_KEY = "riedalt_reservations";
 
-// Gauna visas rezervacijas iš localStorage
 function getAllReservations() {
   const savedReservations = localStorage.getItem(STORAGE_KEY);
 
@@ -21,23 +27,18 @@ function getAllReservations() {
   return initialReservations;
 }
 
-// Grąžina konkretaus naudotojo rezervacijas
 export function getReservationsByUser(userId) {
-  const reservations = getAllReservations();
-
-  return reservations.filter(
-    (reservation) => Number(reservation.userId) === Number(userId)
+  return getAllReservations().filter(
+    reservation => Number(reservation.userId) === Number(userId)
   );
 }
 
-// Grąžina rezervaciją pagal jos ID
 export function getReservationById(id) {
-  const reservations = getAllReservations();
-
-  return reservations.find(
-    (reservation) => reservation.id === Number(id)
+  return getAllReservations().find(
+    reservation => reservation.id === Number(id)
   );
 }
+
 function saveReservations(reservations) {
   localStorage.setItem(
     STORAGE_KEY,
@@ -57,7 +58,7 @@ function getTodayDate() {
 
 export function calculateRentalPrice(carId, startDate, endDate) {
   const car = getCars().find(
-    (item) => item.id === Number(carId)
+    item => item.id === Number(carId)
   );
 
   if (!car) {
@@ -93,44 +94,40 @@ export function calculateRentalPrice(carId, startDate, endDate) {
   return rentalDays * car.pricePerDay;
 }
 
-
-export function createReservation({
+export async function createReservation({
   userId,
   carId,
   startDate,
   endDate,
+  services = [],
   discountCode = "",
+  expectedTotalPrice,
 }) {
-  const reservations = getAllReservations();
-
   const car = getCars().find(
-    (item) => item.id === Number(carId)
+    item => item.id === Number(carId)
   );
 
   if (!car) {
     throw new Error("Automobilis nerastas.");
   }
 
-  const originalPrice = calculateRentalPrice(
+  const price = await calculatePrice({
     carId,
     startDate,
-    endDate
-  );
-
-  const hasConflict = reservations.some((reservation) => {
-    return (
-      reservation.carId === Number(carId) &&
-      reservation.status !== "Atšaukta" &&
-      startDate < reservation.endDate &&
-      endDate > reservation.startDate
-    );
+    endDate,
+    services,
   });
 
-  if (hasConflict) {
-    throw new Error("Šis automobilis pasirinktomis datomis jau rezervuotas.");
+  const reservations = getAllReservations();
+
+  if (isCarReserved(carId, startDate, endDate)) {
+    throw new Error(
+      "Šis automobilis pasirinktomis datomis jau rezervuotas."
+    );
   }
 
-  let totalPrice = originalPrice;
+  const originalPrice = price.totalPrice;
+
   let discountAmount = 0;
   let appliedDiscountCode = null;
 
@@ -139,18 +136,33 @@ export function createReservation({
 
     discountAmount = Number(discount.amount);
     appliedDiscountCode = discount.code;
+  }
 
-    totalPrice = Math.round(
-      originalPrice * (1 - discountAmount / 100) * 100
-    ) / 100;
+  const totalPrice = applyPriceDiscount(
+    originalPrice,
+    discountAmount
+  );
+
+  if (
+    expectedTotalPrice !== undefined &&
+    totalPrice !== expectedTotalPrice
+  ) {
+    throw new Error(
+      "Nuomos kaina pasikeitė. Apskaičiuokite kainą iš naujo."
+    );
   }
 
   const newReservation = {
-    id: Math.max(0, ...reservations.map((item) => item.id)) + 1,
+    id: Math.max(0, ...reservations.map(item => item.id)) + 1,
     userId: Number(userId),
     carId: Number(carId),
     startDate,
     endDate,
+    rentalDays: price.rentalDays,
+    rentalPrice: price.rentalPrice,
+    tariffAdjustment: price.tariffAdjustment,
+    servicesPrice: price.servicesPrice,
+    services: price.services,
     originalPrice,
     discountCode: appliedDiscountCode,
     discountAmount,
@@ -158,14 +170,12 @@ export function createReservation({
     status: "Patvirtinta",
   };
 
-  const updatedReservations = [...reservations, newReservation];
-
-  saveReservations(updatedReservations);
+  saveReservations([...reservations, newReservation]);
 
   if (appliedDiscountCode) {
     const codes = getDiscountCodes();
 
-    const updatedCodes = codes.map((item) =>
+    const updatedCodes = codes.map(item =>
       item.code === appliedDiscountCode
         ? { ...item, uses: (item.uses || 0) + 1 }
         : item
@@ -177,12 +187,11 @@ export function createReservation({
   return newReservation;
 }
 
-
 export function cancelReservation(id) {
   const reservations = getAllReservations();
 
   const reservation = reservations.find(
-    (item) => item.id === Number(id)
+    item => item.id === Number(id)
   );
 
   if (!reservation) {
@@ -193,7 +202,7 @@ export function cancelReservation(id) {
     throw new Error("Ši rezervacija jau atšaukta.");
   }
 
-  const updatedReservations = reservations.map((item) =>
+  const updatedReservations = reservations.map(item =>
     item.id === Number(id)
       ? { ...item, status: "Atšaukta" }
       : item
@@ -208,7 +217,7 @@ export function updateReservation(id, { startDate, endDate }) {
   const reservations = getAllReservations();
 
   const reservation = reservations.find(
-    (item) => item.id === Number(id)
+    item => item.id === Number(id)
   );
 
   if (!reservation) {
@@ -219,27 +228,31 @@ export function updateReservation(id, { startDate, endDate }) {
     throw new Error("Atšauktos rezervacijos redaguoti negalima.");
   }
 
-  // Patikriname datas ir perskaičiuojame kainą
-const originalPrice = calculateRentalPrice(
-  reservation.carId,
-  startDate,
-  endDate
-);
-
-const totalPrice = Math.round(
-  originalPrice * (1 - (reservation.discountAmount || 0) / 100) * 100
-) / 100;
-
-  // Tikriname, ar tuo laikotarpiu automobilis nėra rezervuotas
-  const hasConflict = reservations.some((item) => {
-    return (
-      item.id !== Number(id) &&
-      item.carId === reservation.carId &&
-      item.status !== "Atšaukta" &&
-      startDate < item.endDate &&
-      endDate > item.startDate
+  // Laikinas apribojimas iki redagavimo API realizacijos.
+  if (Array.isArray(reservation.services)) {
+    throw new Error(
+      "Šios rezervacijos redagavimas bus galimas atnaujinus redagavimo funkcionalumą."
     );
-  });
+  }
+
+  const originalPrice = calculateRentalPrice(
+    reservation.carId,
+    startDate,
+    endDate
+  );
+
+  const totalPrice = applyPriceDiscount(
+    originalPrice,
+    reservation.discountAmount || 0
+  );
+
+  const hasConflict = reservations.some(item =>
+    item.id !== Number(id) &&
+    item.carId === reservation.carId &&
+    item.status !== "Atšaukta" &&
+    startDate < item.endDate &&
+    endDate > item.startDate
+  );
 
   if (hasConflict) {
     throw new Error(
@@ -247,32 +260,31 @@ const totalPrice = Math.round(
     );
   }
 
-const updatedReservation = {
-  ...reservation,
-  startDate,
-  endDate,
-  originalPrice,
-  totalPrice,
-};
+  const updatedReservation = {
+    ...reservation,
+    startDate,
+    endDate,
+    originalPrice,
+    totalPrice,
+  };
 
-  const updatedReservations = reservations.map((item) =>
-    item.id === Number(id) ? updatedReservation : item
+  saveReservations(
+    reservations.map(item =>
+      item.id === Number(id)
+        ? updatedReservation
+        : item
+    )
   );
-
-  saveReservations(updatedReservations);
 
   return updatedReservation;
 }
-
 
 export function isCarReserved(carId, startDate, endDate) {
   if (!carId || !startDate || !endDate || endDate <= startDate) {
     return false;
   }
 
-  const reservations = getAllReservations();
-
-  return reservations.some((reservation) =>
+  return getAllReservations().some(reservation =>
     Number(reservation.carId) === Number(carId) &&
     reservation.status !== "Atšaukta" &&
     startDate < reservation.endDate &&
