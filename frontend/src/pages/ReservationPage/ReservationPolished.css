@@ -1,0 +1,23 @@
+/* Scoped reservation history and details styling. */
+.reservation-polished { font-family: system-ui, sans-serif; color: #1e352b; }
+.reservation-polished .reservation-card { padding: 28px; gap: 24px; align-items: flex-start; transform: none; }
+.reservation-polished .reservation-info { min-width: 0; overflow-wrap: anywhere; }
+.reservation-polished .reservation-info p { line-height: 1.6; margin: 8px 0; }
+.reservation-polished .reservation-info > strong { display: block; font-size: 26px; margin-top: 16px; }
+.reservation-polished .reservation-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 150px; }
+.reservation-polished .reservation-details-button, .reservation-polished .reservation-actions > a, .reservation-polished .reservation-actions > button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; border: 1px solid #28543a; border-radius: 9px; background: #28543a; color: white; font: 600 14px/1.4 system-ui, sans-serif; text-decoration: none; cursor: pointer; text-align: center; transform: none; }
+.reservation-polished .reservation-actions > button { background: #fff; color: #a52c32; border-color: #e6b9bc; }
+.reservation-polished .reservation-actions > button:hover { background: #fff0f0; }
+.reservation-polished .reservation-actions > a:hover, .reservation-polished .reservation-details-button:hover { background: #173326; color: white; }
+.reservation-polished button:disabled { opacity: .6; cursor: not-allowed; }
+.reservation-polished > a { display: inline-flex; margin-top: 24px; padding: 12px 18px; border: 1px solid #cbd9cf; border-radius: 9px; background: white; color: #28543a; text-decoration: none; font-weight: 600; }
+.reservation-polished [role="status"] { padding: 14px 18px; background: #e5f4e9; color: #28543a; border-radius: 10px; }
+.reservation-polished .reservation-cancel-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 30, 23, .62); display: grid; place-items: center; padding: 20px; box-sizing: border-box; }
+.reservation-polished .reservation-cancel-dialog { width: min(100%, 480px); box-sizing: border-box; padding: 30px; border-radius: 18px; background: white; box-shadow: 0 24px 80px #0003; max-height: 90vh; overflow: auto; }
+.reservation-polished .reservation-cancel-dialog h3 { font-size: 24px; margin: 0 0 14px; color: #1e352b; }
+.reservation-polished .reservation-cancel-dialog p { line-height: 1.6; overflow-wrap: anywhere; color: #53635a; }
+.reservation-polished .reservation-cancel-dialog .reservation-actions { margin-top: 24px; flex-direction: row; flex-wrap: wrap; }
+.reservation-polished .reservation-cancel-dialog .reservation-actions > button:first-child { background: #b32632; color: white; border-color: #b32632; }
+.reservation-polished .reservation-cancel-dialog .reservation-actions > button:last-child { color: #28543a; border-color: #cbd9cf; background: white; }
+.reservation-polished :focus-visible { outline: 3px solid #7da98b; outline-offset: 3px; }
+@media (max-width: 700px) { .reservation-polished .reservation-card { flex-direction: column; padding: 20px; } .reservation-polished .reservation-actions { width: 100%; } .reservation-polished .reservation-cancel-dialog { padding: 22px; } .reservation-polished .reservation-cancel-dialog button { flex: 1; } }
