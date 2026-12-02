@@ -1,4 +1,12 @@
+using Microsoft.EntityFrameworkCore;
+using RiedaLT.Api.Data;
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<RiedaLtContext>(options =>
+    options.UseMySQL(
+        builder.Configuration.GetConnectionString("RiedaLT")
+        ?? throw new InvalidOperationException(
+            "Database connection string is missing.")));
 
 // Kontrolerių registravimas
 builder.Services.AddControllers();
@@ -37,5 +45,15 @@ app.UseCors("FrontendPolicy");
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/api/db-test/data", async (RiedaLtContext db) =>
+{
+    var data = await db.Database
+        .SqlQueryRaw<string>(
+            "SELECT name AS Value FROM `rezervacijos_būsena`")
+        .ToListAsync();
+
+    return Results.Ok(data);
+});
 
 app.Run();
