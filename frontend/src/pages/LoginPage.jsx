@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { loginUser } from "../services/authService";
 
-function LoginPage() {
+function LoginPage({ onAuthChange }) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -13,16 +13,24 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+
     setError("");
+    setLoading(true);
 
     try {
-      loginUser(email, password);
+      const user = await loginUser(email, password);
+
+      onAuthChange(user);
+
       navigate(redirectPath, { replace: true });
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -30,6 +38,7 @@ function LoginPage() {
     <main className="registration-page">
       <section className="registration-card">
         <p className="home-subtitle">SVEIKI SUGRĮŽĘ Į RIEDALT</p>
+
         <h1>Prisijungti</h1>
 
         <p className="registration-intro">
@@ -65,8 +74,8 @@ function LoginPage() {
             </p>
           )}
 
-          <button type="submit" className="primary-button">
-            Prisijungti
+          <button type="submit" className="primary-button" disabled={loading}>
+            {loading ? "Jungiamasi..." : "Prisijungti"}
           </button>
         </form>
 

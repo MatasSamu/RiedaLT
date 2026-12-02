@@ -1,8 +1,7 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCurrentUser } from "../../services/authService";
-import { getCars } from "../../services/carService";
 import {
   getReviews,
   addReview,
@@ -13,14 +12,23 @@ import "./Reviews.css";
 
 function Reviews() {
   const user = getCurrentUser();
-  const [cars] = useState(getCars);
-  const [reviews, setReviews] = useState(getReviews);
+  const [reviews, setReviews] = useState([]);
 
-  const [carId, setCarId] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
+
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState("");
+  useEffect(() => {
+    let active = true;
+    getReviews().then(data => { if (active) setReviews(data); })
+      .catch(err => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const average = reviews.length
     ? (
@@ -29,66 +37,61 @@ function Reviews() {
       ).toFixed(1)
     : "0.0";
 
-  function refreshReviews() {
-    setReviews(getReviews());
+  async function refreshReviews() {
+    setReviews(await getReviews());
   }
 
   function resetForm() {
-    setCarId("");
     setRating(5);
     setComment("");
     setEditingId(null);
     setError("");
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
-    if (!user) {
+    if (busy) return;
+    setSuccess("");
+    if (user?.role !== "customer") {
       setError("Norėdami palikti atsiliepimą, prisijunkite.");
       return;
     }
 
-    if (!editingId && !carId) {
-      setError("Pasirinkite automobilį.");
-      return;
-    }
 
     if (!comment.trim()) {
       setError("Įrašykite atsiliepimą.");
       return;
     }
 
+    setBusy(true);
     try {
       if (editingId) {
-        updateReview(editingId, user.id, {
+        await updateReview(editingId, {
           rating: Number(rating),
           comment: comment.trim(),
         });
       } else {
-        addReview({
-          userId: user.id,
-          userName:
-            [user.firstName, user.lastName].filter(Boolean).join(" ") ||
-            user.email ||
-            "Klientas",
-          carId: Number(carId),
+        await addReview({
           rating: Number(rating),
           comment: comment.trim(),
         });
       }
 
-      refreshReviews();
+      const message = editingId ? "Atsiliepimas sėkmingai atnaujintas." : "Atsiliepimas paskelbtas.";
+      await refreshReviews();
       resetForm();
+      setSuccess(message);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
   function handleEdit(review) {
     setEditingId(review.id);
-    setCarId(String(review.carId));
     setRating(Number(review.rating));
     setComment(review.comment);
     setError("");
@@ -98,30 +101,29 @@ function Reviews() {
       ?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function handleDelete(review) {
+  async function handleDelete(review) {
+    if (busy) return;
     if (!window.confirm("Ar tikrai norite ištrinti atsiliepimą?")) {
       return;
     }
 
+    setBusy(true);
+    setSuccess("");
     try {
-      deleteReview(review.id, user.id);
-      refreshReviews();
+      await deleteReview(review.id);
+      await refreshReviews();
+      setSuccess("Atsiliepimas ištrintas.");
 
       if (editingId === review.id) {
         resetForm();
       }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  function getCarName(id) {
-    const car = cars.find((item) => String(item.id) === String(id));
-
-    return car
-      ? `${car.manufacturer || car.brand} ${car.model}`
-      : "Automobilis";
-  }
 
   function renderStars(value) {
     return (
@@ -140,7 +142,7 @@ function Reviews() {
         <p className="home-subtitle">KLIENTŲ PATIRTYS</p>
         <h1>Atsiliepimai</h1>
         <p className="page-description">
-          Sužinokite, ką apie RiedaLT automobilius mano mūsų klientai.
+          Sužinokite, ką apie RiedaLT nuomos paslaugas mano mūsų klientai.
           Pasidalinkite ir savo patirtimi.
         </p>
       </section>
@@ -170,7 +172,7 @@ function Reviews() {
           </h2>
         </div>
 
-        {!user ? (
+        {user?.role !== "customer" ? (
           <div className="reviews-login-message">
             <p>
               Norėdami parašyti atsiliepimą, pirmiausia prisijunkite
@@ -183,23 +185,7 @@ function Reviews() {
         ) : (
           <form className="reviews-form" onSubmit={handleSubmit}>
             <div className="reviews-form-row">
-              <div className="reviews-field">
-                <label htmlFor="review-car">Automobilis</label>
-                <select
-                  id="review-car"
-                  value={carId}
-                  onChange={(e) => setCarId(e.target.value)}
-                  disabled={editingId !== null}
-                  required
-                >
-                  <option value="">Pasirinkite automobilį</option>
-                  {cars.map((car) => (
-                    <option key={car.id} value={car.id}>
-                      {car.manufacturer || car.brand} {car.model}
-                    </option>
-                  ))}
-                </select>
-              </div>
+
 
               <div className="reviews-field">
                 <label htmlFor="review-rating">Įvertinimas</label>
@@ -222,21 +208,21 @@ function Reviews() {
               <textarea
                 id="review-comment"
                 rows={5}
-                maxLength={1000}
+                maxLength={255}
                 placeholder="Papasakokite apie savo patirtį..."
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 required
               />
               <span className="reviews-character-count">
-                {comment.length}/1000
+                {comment.length}/255
               </span>
             </div>
 
-            {error && <p className="reviews-error">{error}</p>}
+
 
             <div className="reviews-form-actions">
-              <button type="submit" className="primary-button">
+              <button type="submit" className="primary-button" disabled={busy}>
                 {editingId ? "Išsaugoti pakeitimus" : "Paskelbti atsiliepimą"}
               </button>
 
@@ -254,13 +240,15 @@ function Reviews() {
         )}
       </section>
 
+      {error && <p className="reviews-error" role="alert">{error}</p>}
+      {success && <p role="status">{success}</p>}
       <section className="reviews-list-section">
         <div className="reviews-section-heading">
           <p className="home-subtitle">KĄ SAKO KLIENTAI</p>
           <h2>Visi atsiliepimai</h2>
         </div>
 
-        {reviews.length === 0 ? (
+        {loading ? <p>Kraunami atsiliepimai...</p> : reviews.length === 0 ? (
           <div className="reviews-empty">
             <span>☆</span>
             <h3>Atsiliepimų dar nėra</h3>
@@ -270,7 +258,7 @@ function Reviews() {
           <div className="reviews-grid">
             {reviews.map((review) => {
               const isOwner =
-                user && String(user.id) === String(review.userId);
+                user?.role === "customer" && String(user.id) === String(review.userId);
 
               return (
                 <article className="review-card" key={review.id}>
@@ -291,9 +279,7 @@ function Reviews() {
                     {renderStars(review.rating)}
                   </div>
 
-                  <div className="review-car">
-                    {getCarName(review.carId)}
-                  </div>
+
 
                   <p className="review-comment">{review.comment}</p>
 
@@ -301,6 +287,7 @@ function Reviews() {
                     <div className="review-actions">
                       <button
                         type="button"
+                        disabled={busy}
                         onClick={() => handleEdit(review)}
                       >
                         Redaguoti
@@ -308,6 +295,7 @@ function Reviews() {
                       <button
                         type="button"
                         className="review-delete-button"
+                        disabled={busy}
                         onClick={() => handleDelete(review)}
                       >
                         Ištrinti

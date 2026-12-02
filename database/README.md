@@ -42,7 +42,6 @@ Slaptažodžių nekelti į GitHub.
 
 Naršyklėje atidaryti:
 
-- http://localhost:5037/api/db-test
 - http://localhost:5037/api/db-test/data
 
 Pirmasis adresas turi grąžinti connected: true, antrasis – penkias rezervacijų būsenas.

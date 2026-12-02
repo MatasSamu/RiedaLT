@@ -1,20 +1,28 @@
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { getCurrentUser, logoutUser } from "../services/authService";
+import { logoutUser } from "../services/authService";
 import "./Navbar.css";
 
-function Navbar() {
+function Navbar({ user, onAuthChange }) {
   const navigate = useNavigate();
-
-  // Perskaitome prisijungusį naudotoją
-  const user = getCurrentUser();
+  const [loading, setLoading] = useState(false);
 
   const isAdmin = user?.role === "admin";
   const isEmployee = user?.role === "employee";
   const isCustomer = user?.role === "customer";
 
-  function handleLogout() {
-    logoutUser();
-    navigate("/");
+  async function handleLogout() {
+    setLoading(true);
+
+    try {
+      await logoutUser();
+      onAuthChange(null);
+      navigate("/", { replace: true });
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -37,18 +45,16 @@ function Navbar() {
         {(isAdmin || isEmployee) && (
           <>
             <span className="navbar-divider" />
-            {isEmployee && <NavLink to="/employee/cars">Darbuotojas</NavLink>}
-        {isAdmin && (
-          <>
-            <NavLink to="/admin/discount-codes">
-              Nuolaidų kodai
-            </NavLink>
 
-            <NavLink to="/admin/users">
-              Naudotojų sąrašas
-            </NavLink>
-          </>
-        )}
+            {isEmployee && <NavLink to="/employee/cars">Darbuotojas</NavLink>}
+
+            {isAdmin && (
+              <>
+                <NavLink to="/admin/discount-codes">Nuolaidų kodai</NavLink>
+
+                <NavLink to="/admin/users">Naudotojų sąrašas</NavLink>
+              </>
+            )}
           </>
         )}
       </nav>
@@ -70,8 +76,9 @@ function Navbar() {
               type="button"
               className="navbar-login"
               onClick={handleLogout}
+              disabled={loading}
             >
-              Atsijungti
+              {loading ? "Atsijungiama..." : "Atsijungti"}
             </button>
           </>
         ) : (

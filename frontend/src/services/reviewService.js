@@ -1,56 +1,14 @@
-
-const STORAGE_KEY = "riedalt_reviews";
-
-export function getReviews() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
+import { API_URL } from "./api";
+async function request(path = "", options = {}) {
+  const response = await fetch(`${API_URL}/reviews${path}`, {
+    ...options, credentials: "include",
+    headers: { "Content-Type": "application/json", ...options.headers },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.message || `Atsiliepimų API klaida: ${response.status}`);
+  return data;
 }
-
-function saveReviews(reviews) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
-}
-
-export function addReview(review) {
-  const reviews = getReviews();
-
-  const newReview = {
-    ...review,
-    id: crypto.randomUUID(),
-    date: new Date().toISOString(),
-  };
-
-  saveReviews([newReview, ...reviews]);
-  return newReview;
-}
-
-export function updateReview(id, userId, changes) {
-  const reviews = getReviews();
-  const review = reviews.find((r) => r.id === id);
-
-  if (!review || String(review.userId) !== String(userId)) {
-    throw new Error("Negalite redaguoti šio atsiliepimo.");
-  }
-
-  saveReviews(
-    reviews.map((r) =>
-      r.id === id
-        ? { ...r, rating: changes.rating, comment: changes.comment }
-        : r
-    )
-  );
-}
-
-export function deleteReview(id, userId) {
-  const reviews = getReviews();
-  const review = reviews.find((r) => r.id === id);
-
-  if (!review || String(review.userId) !== String(userId)) {
-    throw new Error("Negalite ištrinti šio atsiliepimo.");
-  }
-
-  saveReviews(reviews.filter((r) => r.id !== id));
-}
+export const getReviews = () => request();
+export const addReview = (review) => request("", { method: "POST", body: JSON.stringify(review) });
+export const updateReview = (id, changes) => request(`/${id}`, { method: "PUT", body: JSON.stringify(changes) });
+export const deleteReview = (id) => request(`/${id}`, { method: "DELETE" });
