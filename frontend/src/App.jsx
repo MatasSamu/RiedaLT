@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import {
   BrowserRouter,
   Routes,
@@ -5,7 +7,9 @@ import {
   Navigate,
   useLocation,
 } from "react-router-dom";
-import { getCurrentUser } from "./services/authService";
+
+import { restoreSession } from "./services/authService";
+
 import Home from "./pages/Home";
 import Cars from "./pages/Cars";
 import EmployeeCars from "./pages/EmployeeCars";
@@ -22,94 +26,137 @@ import LoginPage from "./pages/LoginPage";
 import Reviews from "./pages/ReviewsPage/Reviews";
 import AdminUsers from "./pages/AdminUsersPage/AdminUsers";
 import Payment from "./pages/PaymentPage/Payment";
+
 import "./App.css";
 
-function RequireAuth({ children }) {
+function RequireAuth({ user, role, children }) {
   const location = useLocation();
-  const user = getCurrentUser();
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  return children;
-}
-
-
-function RequireAdmin({ children }) {
-  const user = getCurrentUser();
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (user.role !== "admin") {
+  if (role && user.role !== role) {
     return <Navigate to="/" replace />;
   }
 
   return children;
 }
 
-
 function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    restoreSession()
+      .then(setUser)
+      .catch((error) => setError(error.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <p>Tikrinama prisijungimo sesija...</p>;
+  }
+
+  if (error) {
+    return (
+      <main>
+        <p>Nepavyko prisijungti prie serverio: {error}</p>
+
+        <button onClick={() => window.location.reload()}>
+          Bandyti dar kartą
+        </button>
+      </main>
+    );
+  }
+
   return (
     <BrowserRouter>
-      <Navbar />
+      <Navbar user={user} onAuthChange={setUser} />
 
       <Routes>
         <Route path="/" element={<Home />} />
+
         <Route path="/cars" element={<Cars />} />
+
         <Route path="/cars/compare" element={<CarComparison />} />
+
         <Route path="/cars/:id" element={<CarDetails />} />
+
         <Route path="/register" element={<Registration />} />
+
+        <Route path="/login" element={<LoginPage onAuthChange={setUser} />} />
+
         <Route
           path="/reservations"
           element={
-            <RequireAuth>
+            <RequireAuth user={user} role="customer">
               <Reservations />
             </RequireAuth>
           }
         />
+
         <Route
           path="/reservations/:id"
           element={
-            <RequireAuth>
+            <RequireAuth user={user} role="customer">
               <ReservationDetails />
             </RequireAuth>
           }
         />
+
         <Route
           path="/reservations/new"
           element={
-            <RequireAuth>
+            <RequireAuth user={user} role="customer">
               <ReservationForm />
             </RequireAuth>
           }
         />
-        <Route path="/reservations/:id/edit" element={<ReservationEdit />} />
-        <Route path="/employee/cars" element={<EmployeeCars />} />
+
+        <Route
+          path="/reservations/:id/edit"
+          element={
+            <RequireAuth user={user} role="customer">
+              <ReservationEdit />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/employee/cars"
+          element={
+            <RequireAuth user={user} role="employee">
+              <EmployeeCars />
+            </RequireAuth>
+          }
+        />
+
         <Route
           path="/admin/discount-codes"
           element={
-            <RequireAdmin>
+            <RequireAuth user={user} role="admin">
               <AdminDiscountCodes />
-            </RequireAdmin>
+            </RequireAuth>
           }
         />
+
         <Route
           path="/admin/users"
           element={
-            <RequireAdmin>
+            <RequireAuth user={user} role="admin">
               <AdminUsers />
-            </RequireAdmin>
+            </RequireAuth>
           }
         />
-        <Route path="/login" element={<LoginPage />} />
+
         <Route path="/reviews" element={<Reviews />} />
-                <Route
+
+        <Route
           path="/payment"
           element={
-            <RequireAuth>
+            <RequireAuth user={user} role="customer">
               <Payment />
             </RequireAuth>
           }

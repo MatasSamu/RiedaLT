@@ -1,20 +1,55 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using RiedaLT.Api.Data;
+using RiedaLT.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Duomenų bazė
 builder.Services.AddDbContext<RiedaLtContext>(options =>
     options.UseMySQL(
         builder.Configuration.GetConnectionString("RiedaLT")
         ?? throw new InvalidOperationException(
             "Database connection string is missing.")));
 
-// Kontrolerių registravimas
-builder.Services.AddControllers();
+// Servisai
+builder.Services.AddScoped<AuthService>();
 
-// API dokumentacija
+// Kontroleriai
+builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// Frontend prieigos konfigūracija
+// Autentifikacija
+builder.Services
+    .AddAuthentication(
+        CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "RiedaLT.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy =
+            CookieSecurePolicy.SameAsRequest;
+
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = 403;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
@@ -22,19 +57,18 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
 var app = builder.Build();
 
-// API dokumentacija kūrimo aplinkoje
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-// HTTPS naudojamas ne kūrimo aplinkoje
 if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
@@ -42,11 +76,14 @@ if (!app.Environment.IsDevelopment())
 
 app.UseCors("FrontendPolicy");
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-app.MapGet("/api/db-test/data", async (RiedaLtContext db) =>
+// Duomenų bazės testavimas
+app.MapGet("/api/db-test/data",
+    async (RiedaLtContext db) =>
 {
     var data = await db.Database
         .SqlQueryRaw<string>(
@@ -55,5 +92,17 @@ app.MapGet("/api/db-test/data", async (RiedaLtContext db) =>
 
     return Results.Ok(data);
 });
+
+// Testinių paskyrų sukūrimas
+if (app.Environment.IsDevelopment() &&
+    args.Contains("--seed-demo"))
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<RiedaLtContext>();
+
+    await DbSeeder.SeedAsync(db);
+}
 
 app.Run();
