@@ -1,13 +1,13 @@
 import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getCars } from "../../services/carService";
-import { isCarReserved } from "../../services/reservationService";
-import { validateDiscountCode } from "../../services/discountService";
+import { checkAvailability, createDbReservation } from "../../services/reservationApi";
+
 import { getCurrentUser } from "../../services/authService";
 import {
   getAvailableServices,
   calculatePrice,
-  applyPriceDiscount,
+
 } from "../../services/pricingService";
 import AdditionalServices from "../../components/AdditionalServices";
 import PriceSummary from "../../components/PriceSummary";
@@ -39,11 +39,9 @@ function ReservationForm() {
   const [servicesLoading, setServicesLoading] = useState(true);
   const [servicesError, setServicesError] = useState("");
 
-  const [discountCode, setDiscountCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState(null);
-  const [discountMessage, setDiscountMessage] = useState("");
-  const [discountError, setDiscountError] = useState("");
-
+  const [pickupLocation, setPickupLocation] = useState("Kaunas");
+  const [returnLocation, setReturnLocation] = useState("Kaunas");
+  const [submitting, setSubmitting] = useState(false);
   const [price, setPrice] = useState(null);
   const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState("");
@@ -65,16 +63,11 @@ function ReservationForm() {
       86400000
     : 0;
 
-  const carIsReserved = isCarReserved(carId, startDate, endDate);
-
-  const discountAmount = Number(appliedDiscount?.amount || 0);
-
-  const totalPrice = price
-    ? applyPriceDiscount(price.totalPrice, discountAmount)
-    : 0;
-
+  const [carIsReserved, setCarIsReserved] = useState(false);
+  const totalPrice = price?.totalPrice || 0;
   function resetPrice() {
     setPrice(null);
+    setCarIsReserved(false);
     setError("");
   }
 
@@ -107,30 +100,6 @@ function ReservationForm() {
       }));
   }
 
-  function handleApplyDiscount() {
-    setDiscountError("");
-    setDiscountMessage("");
-    setAppliedDiscount(null);
-
-    try {
-      const discount = validateDiscountCode(discountCode);
-
-      setAppliedDiscount(discount);
-      setDiscountCode(discount.code);
-
-      setDiscountMessage(`Pritaikyta ${discount.amount}% nuolaida.`);
-    } catch (err) {
-      setDiscountError(err.message);
-    }
-  }
-
-  function handleRemoveDiscount() {
-    setAppliedDiscount(null);
-    setDiscountCode("");
-    setDiscountMessage("");
-    setDiscountError("");
-  }
-
   async function handleCalculatePrice() {
     setError("");
     setPrice(null);
@@ -140,14 +109,14 @@ function ReservationForm() {
       return;
     }
 
-    if (carIsReserved) {
-      setError("Automobilis pasirinktomis datomis rezervuotas.");
-      return;
-    }
+
 
     setCalculating(true);
 
     try {
+      const availability = await checkAvailability(carId, startDate, endDate);
+      setCarIsReserved(!availability.available);
+      if (!availability.available) throw new Error("Automobilis pasirinktomis datomis nepasiekiamas.");
       const result = await calculatePrice({
         carId,
         startDate,
@@ -163,8 +132,10 @@ function ReservationForm() {
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     setError("");
 
     try {
@@ -186,19 +157,12 @@ function ReservationForm() {
         throw new Error("Pirmiausia apskaičiuokite nuomos kainą.");
       }
 
-      navigate("/payment", {
-        state: {
-          carId,
-          startDate,
-          endDate,
-          services: getSelectedServices(),
-          discountCode: appliedDiscount?.code || "",
-          totalPrice,
-        },
-      });
+      const reservation = await createDbReservation({ carId, startDate, endDate,
+        pickupLocation, returnLocation, services: getSelectedServices(), expectedTotalPrice: totalPrice });
+      navigate(`/payment?reservationId=${reservation.id}`);
     } catch (err) {
       setError(err.message);
-    }
+    } finally { setSubmitting(false); }
   }
 
   if (!car) {
@@ -248,7 +212,7 @@ function ReservationForm() {
                   id="startDate"
                   min={today}
                   required
-                  disabled={calculating}
+                  disabled={calculating || submitting}
                   value={startDate}
                   onChange={(event) => {
                     const value = event.target.value;
@@ -272,7 +236,7 @@ function ReservationForm() {
                   id="endDate"
                   min={startDate || today}
                   required
-                  disabled={calculating}
+                  disabled={calculating || submitting}
                   value={endDate}
                   onChange={(event) => {
                     setEndDate(event.target.value);
@@ -317,7 +281,7 @@ function ReservationForm() {
                   selectedServices={selectedServices}
                   onChange={handleServiceChange}
                   rentalDays={rentalDays}
-                  disabled={calculating}
+                  disabled={calculating || submitting}
                 />
               ) : (
                 <p>Papildomų paslaugų nėra.</p>
@@ -327,48 +291,26 @@ function ReservationForm() {
           <section className="booking-section">
             <div className="booking-section-heading">
               <span className="booking-step">03</span>
-
-              <div>
-                <h2>Nuolaidos kodas</h2>
-                <p>Turite nuolaidos kodą? Pritaikykite jį čia.</p>
+              <div><h2>Paėmimo ir grąžinimo vietos</h2><p>Pasirinkite, kuriuose miestuose pradėsite ir baigsite kelionę.</p></div>
+            </div>
+            <div className="booking-date-grid">
+              <div className="booking-location-card booking-field">
+                <label htmlFor="pickupLocation">Paėmimo vieta</label>
+                <select id="pickupLocation" value={pickupLocation} disabled={submitting || calculating} onChange={e => setPickupLocation(e.target.value)}>
+                  {["Kaunas", "Vilnius", "Klaipėda"].map(city => <option key={city}>{city}</option>)}
+                </select>
+                <small>Čia atsiimsite automobilį.</small>
+              </div>
+              <div className="booking-location-card booking-field">
+                <label htmlFor="returnLocation">Grąžinimo vieta</label>
+                <select id="returnLocation" value={returnLocation} disabled={submitting || calculating} onChange={e => setReturnLocation(e.target.value)}>
+                  {["Kaunas", "Vilnius", "Klaipėda"].map(city => <option key={city}>{city}</option>)}
+                </select>
+                <small>Čia grąžinsite automobilį.</small>
               </div>
             </div>
-
-            <div className="booking-discount-field">
-              <input
-                type="text"
-                aria-label="Nuolaidos kodas"
-                placeholder="Įveskite nuolaidos kodą"
-                value={discountCode}
-                disabled={!!appliedDiscount}
-                onChange={(event) => {
-                  setDiscountCode(event.target.value);
-                  setDiscountError("");
-                }}
-              />
-
-              {appliedDiscount ? (
-                <button type="button" onClick={handleRemoveDiscount}>
-                  Pašalinti
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!discountCode.trim()}
-                  onClick={handleApplyDiscount}
-                >
-                  Taikyti
-                </button>
-              )}
-            </div>
-
-            {discountMessage && (
-              <p className="booking-success">{discountMessage}</p>
-            )}
-
-            {discountError && <p className="booking-error">{discountError}</p>}
+            <div className="booking-location-route"><strong>{pickupLocation}</strong><span>→</span><strong>{returnLocation}</strong></div>
           </section>
-
           <section className="booking-section">
             <div className="booking-section-heading">
               <span className="booking-step">04</span>
@@ -386,7 +328,7 @@ function ReservationForm() {
               disabled={
                 !validDates ||
                 carIsReserved ||
-                calculating ||
+                calculating || submitting ||
                 servicesLoading ||
                 !!servicesError
               }
@@ -395,14 +337,15 @@ function ReservationForm() {
               {calculating ? "Skaičiuojama..." : "Apskaičiuoti kainą"}
             </button>
 
-            <PriceSummary price={price} discountAmount={discountAmount} />
+            {!price && <p className="booking-sidebar-note">Kainos suvestinė bus rodoma apskaičiavus kainą.</p>}
+            <PriceSummary price={price} discountAmount={0} />
 
             {error && <p className="booking-error">{error}</p>}
 
             <button
               type="submit"
               className="booking-confirm-button"
-              disabled={!price || !validDates || carIsReserved || calculating}
+              disabled={!price || !validDates || carIsReserved || calculating || submitting}
             >
               {price
                 ? `Tęsti rezervaciją · ${totalPrice.toFixed(2)} €`
@@ -455,6 +398,7 @@ function ReservationForm() {
                 </div>
               </div>
 
+              <div className="booking-sidebar-dates"><div><span>Paėmimas</span><strong>{pickupLocation}</strong></div><div><span>Grąžinimas</span><strong>{returnLocation}</strong></div></div>
               <div className="booking-sidebar-total">
                 <span>Galutinė kaina</span>
 

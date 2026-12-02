@@ -461,3 +461,9 @@
     height: 190px;
   }
 }
+
+.booking-location-card { padding: 18px; border: 1px solid var(--booking-border); border-radius: 12px; background: #f5f8f4; }
+.booking-location-card select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #d9e1d8; border-radius: 9px; background: white; color: var(--booking-primary); font: inherit; font-weight: 650; }
+.booking-location-card select:focus-visible { outline: 2px solid var(--booking-primary); outline-offset: 2px; }
+.booking-location-card small { color: var(--booking-muted); font-size: 12px; }
+.booking-location-route { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; padding: 14px; background: #eaf1e9; color: var(--booking-primary); border-radius: 10px; }
