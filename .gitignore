@@ -1,0 +1,31 @@
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Backend
+bin/
+obj/
+*.user
+*.suo
+
+# IDE
+.vs/
+.idea/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!frontend/.env.development
+
+# Archives
+*.zip
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+@RiedaLT.Api_HostAddress = http://localhost:5037
+
+GET {{RiedaLT.Api_HostAddress}}/api/health
+Accept: application/json
+
+###
