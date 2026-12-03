@@ -15,3 +15,8 @@ export const cancelPending = id => request(`/${id}/cancel-pending`, { method: "P
 export const checkAvailability = (carId, startDate, endDate, reservationId) => request(`/availability?${new URLSearchParams({ carId, startDate, endDate, ...(reservationId ? { reservationId } : {}) })}`);
 
 export const updateDbReservation = (id, data) => request(`/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const previewDbDiscount = (id, code) =>
+  request(`/${id}/discount`, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
