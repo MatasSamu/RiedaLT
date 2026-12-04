@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getCars } from "../../services/carService";
+import { getDbCar } from "../../services/carService";
 import { getFuelConsumptionUnit } from "../../services/carComparison";
 
 function formatValue(value, unit) {
@@ -11,7 +12,60 @@ function formatValue(value, unit) {
 
 function CarDetails() {
   const { id } = useParams();
-  const car = getCars().find((item) => String(item.id) === id);
+  const [car, setCar] = useState(null);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestKey = `${id}:${reloadKey}`;
+  const [loadedRequestKey, setLoadedRequestKey] = useState(null);
+  const loading = loadedRequestKey !== requestKey;
+
+  useEffect(() => {
+    let active = true;
+
+    getDbCar(id)
+      .then((data) => {
+        if (active) {
+          setCar(data);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoadedRequestKey(`${id}:${reloadKey}`);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
+
+  if (loading) {
+    return (
+      <main className="page-container">
+        <p role="status">Kraunama automobilio informacija...</p>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="page-container">
+        <section className="empty-state" role="alert">
+          <h1>Nepavyko įkelti automobilio informacijos</h1>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            Bandyti dar kartą
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   if (!car) {
     return (

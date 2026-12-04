@@ -63,7 +63,9 @@ export const comparisonCriteria = [
 
 export function getFuelConsumptionUnit(car) {
   return car.fuelConsumptionUnit ||
-    (car.fuelType === "Elektra" ? "kWh/100 km" : "l/100 km");
+    (car.fuelType?.toLocaleLowerCase("lt-LT") === "elektra"
+      ? "kWh/100 km"
+      : "l/100 km");
 }
 
 export function hasCompleteCriterionData(cars, criterion) {

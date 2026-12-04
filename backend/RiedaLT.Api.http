@@ -4,3 +4,24 @@ GET {{RiedaLT.Api_HostAddress}}/api/health
 Accept: application/json
 
 ###
+
+### Searchable cars
+GET {{RiedaLT.Api_HostAddress}}/api/cars
+Accept: application/json
+
+### Car details
+GET {{RiedaLT.Api_HostAddress}}/api/cars/1
+Accept: application/json
+
+### Register a customer
+POST {{RiedaLT.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Jonas",
+  "lastName": "Jonaitis",
+  "email": "{{$guid}}@example.com",
+  "phone": "+37060000000",
+  "birthDate": "1995-01-01",
+  "password": "ExamplePassword123!"
+}

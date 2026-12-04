@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { getCars } from "../../services/carService";
+import { getDbCars } from "../../services/carService";
 import {
   calculateComparison,
   comparisonCriteria,
@@ -41,12 +41,38 @@ function CarComparison() {
   const canAccessFromCarList =
     location.state?.fromCarsList === true &&
     Array.isArray(location.state?.selectedCarIds);
-  const [cars] = useState(getCars);
+  const [cars, setCars] = useState([]);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadedRequestKey, setLoadedRequestKey] = useState(null);
+  const loading = loadedRequestKey !== reloadKey;
   const [selectedIds, setSelectedIds] = useState(
     () => location.state?.selectedCarIds || [],
   );
   const [criteriaState, setCriteriaState] = useState(initialCriteriaState);
   const [step, setStep] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+
+    getDbCars()
+      .then((data) => {
+        if (active) {
+          setCars(data);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoadedRequestKey(reloadKey);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const selectedCars = cars.filter((car) => selectedIds.includes(car.id));
   const selectedCriteria = useMemo(
@@ -124,6 +150,23 @@ function CarComparison() {
         {stepLabel(3, "Rezultatas")}
       </nav>
 
+      {loading && <p role="status">Kraunami automobiliai...</p>}
+      {error && (
+        <section className="empty-state" role="alert">
+          <h2>Nepavyko įkelti automobilių</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            Bandyti dar kartą
+          </button>
+        </section>
+      )}
+
+      {!loading && !error && (
+        <>
       {step === 1 && (
         <section className="comparison-panel">
           <div className="comparison-panel-heading">
@@ -346,6 +389,8 @@ function CarComparison() {
             </button>
           </div>
         </section>
+      )}
+        </>
       )}
     </main>
   );

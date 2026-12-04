@@ -77,9 +77,6 @@ function Home() {
                   </p>
 
                   <div className="home-card-actions">
-                    <Link to={`/cars/${car.id}`} className="car-details-link">
-                      Informacija
-                    </Link>
                     <Link
                       to={`/reservations/new?carId=${car.id}`}
                       className="car-reserve-button"

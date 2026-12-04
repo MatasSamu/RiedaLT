@@ -20,6 +20,46 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(
+        RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.FirstName) ||
+            string.IsNullOrWhiteSpace(request.LastName) ||
+            string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrWhiteSpace(request.Phone))
+        {
+            return BadRequest(new
+            {
+                message = "Užpildykite visus privalomus laukus."
+            });
+        }
+
+        if (request.BirthDate == default ||
+            request.BirthDate >= DateOnly.FromDateTime(DateTime.Today))
+        {
+            return BadRequest(new
+            {
+                message = "Įveskite galiojančią gimimo datą."
+            });
+        }
+
+        var created = await _authService.RegisterAsync(
+            request,
+            cancellationToken);
+
+        if (!created)
+        {
+            return Conflict(new
+            {
+                message = "Naudotojas su šiuo el. pašto adresu jau užregistruotas."
+            });
+        }
+
+        return Ok(new { message = "Registracija sėkminga." });
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login(
         LoginRequest request)

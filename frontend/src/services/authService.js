@@ -17,9 +17,15 @@ async function authRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
+    const validationMessage = data?.errors
+      ? Object.values(data.errors).flat()[0]
+      : null;
 
     throw new Error(
-      data?.message || `API klaida: ${response.status}`
+      data?.message ||
+        validationMessage ||
+        data?.detail ||
+        `API klaida: ${response.status}`
     );
   }
 
@@ -42,6 +48,27 @@ export async function loginUser(email, password) {
   currentUser = user;
 
   return user;
+}
+
+export function registerUser({
+  firstName,
+  lastName,
+  email,
+  phone,
+  birthDate,
+  password,
+}) {
+  return authRequest("register", {
+    method: "POST",
+    body: JSON.stringify({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      birthDate,
+      password,
+    }),
+  });
 }
 
 export async function restoreSession() {

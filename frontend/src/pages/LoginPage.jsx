@@ -41,6 +41,12 @@ function LoginPage({ onAuthChange }) {
 
         <h1>Prisijungti</h1>
 
+        {location.state?.registrationMessage && (
+          <p className="registration-intro" role="status">
+            {location.state.registrationMessage}
+          </p>
+        )}
+
         <p className="registration-intro">
           Įveskite savo paskyros prisijungimo duomenis.
         </p>

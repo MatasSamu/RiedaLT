@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getCars } from "../services/carService";
+import { getDbCars } from "../services/carService";
 
 function uniqueValues(cars, key) {
   return [...new Set(cars.map((car) => car[key]).filter(Boolean))].sort();
 }
 
 function Cars() {
-  const [cars] = useState(getCars);
+  const [cars, setCars] = useState([]);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadedRequestKey, setLoadedRequestKey] = useState(null);
+  const loading = loadedRequestKey !== reloadKey;
   const [search, setSearch] = useState("");
   const [manufacturer, setManufacturer] = useState("");
   const [vehicleType, setVehicleType] = useState("");
@@ -17,6 +21,28 @@ function Cars() {
   const [minYear, setMinYear] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+
+    getDbCars()
+      .then((data) => {
+        if (active) {
+          setCars(data);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoadedRequestKey(reloadKey);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const manufacturers = useMemo(
     () =>
@@ -84,6 +110,23 @@ function Cars() {
         </div>
       </div>
 
+      {loading && <p role="status">Kraunami automobiliai...</p>}
+      {error && (
+        <section className="empty-state" role="alert">
+          <h2>Nepavyko įkelti automobilių</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            Bandyti dar kartą
+          </button>
+        </section>
+      )}
+
+      {!loading && !error && (
+        <>
       <section className="car-filter-panel" aria-label="Automobilių filtrai">
         <div className="filter-panel-heading">
           <div>
@@ -257,6 +300,8 @@ function Cars() {
             Išvalyti filtrus
           </button>
         </section>
+      )}
+        </>
       )}
     </main>
   );

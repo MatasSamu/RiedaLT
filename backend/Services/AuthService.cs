@@ -15,6 +15,44 @@ public class AuthService
         _db = db;
     }
 
+    public async Task<bool> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var customerEmailExists = await _db.Set<Klientas>()
+            .AnyAsync(
+                customer => customer.ElPaštas.ToLower() == email,
+                cancellationToken);
+        var employeeEmailExists = await _db.Set<Darbuotojas>()
+            .AnyAsync(
+                employee => employee.Elpaštas.ToLower() == email,
+                cancellationToken);
+
+        if (customerEmailExists || employeeEmailExists)
+        {
+            return false;
+        }
+
+        var customer = new Klientas
+        {
+            Vardas = request.FirstName.Trim(),
+            Pavardė = request.LastName.Trim(),
+            ElPaštas = email,
+            Telefonas = request.Phone.Trim(),
+            GimimoData = request.BirthDate.ToDateTime(TimeOnly.MinValue)
+        };
+        customer.SlaptažodžioMaiša =
+            new PasswordHasher<Klientas>().HashPassword(
+                customer,
+                request.Password);
+
+        _db.Set<Klientas>().Add(customer);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
     public async Task<LoginResponse?> LoginAsync(
         LoginRequest request)
     {
