@@ -1,5 +1,11 @@
-import { useState } from "react";
-import { getCars, saveCars } from "../services/carService";
+import { useEffect, useRef, useState } from "react";
+import {
+  createFleetCar,
+  deleteFleetCar,
+  getManagedCars,
+  uploadFleetCarPhoto,
+  updateFleetCar,
+} from "../services/carService";
 
 const emptyCar = {
   manufacturer: "",
@@ -7,22 +13,46 @@ const emptyCar = {
   year: "",
   pricePerDay: "",
   mileage: "",
+  licensePlate: "",
+  vinCode: "",
   fuelType: "",
-  fuelConsumptionUnit: "",
   gearbox: "",
   seatCount: "",
   baggageCapacity: "",
   fuelConsumption: "",
   vehicleType: "",
-  image: "",
+  status: "Laisva",
 };
 
 function EmployeeCars() {
-  const [cars, setCars] = useState(getCars);
+  const [cars, setCars] = useState([]);
   const [form, setForm] = useState(emptyCar);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const photoInputRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+
+    getManagedCars()
+      .then((data) => {
+        if (active) setCars(data);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredCars = cars.filter((car) =>
     `${car.manufacturer || car.brand} ${car.model}`
@@ -30,16 +60,18 @@ function EmployeeCars() {
       .includes(search.toLowerCase()),
   );
 
-  function updateCars(nextCars) {
-    setCars(nextCars);
-    saveCars(nextCars);
-  }
-
   function handleChange(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  function handleSubmit(event) {
+  function clearPhotoSelection() {
+    setPhotoFile(null);
+    if (photoInputRef.current) {
+      photoInputRef.current.value = "";
+    }
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const requiredFields = [
@@ -48,13 +80,15 @@ function EmployeeCars() {
       "year",
       "pricePerDay",
       "mileage",
+      "licensePlate",
+      "vinCode",
       "fuelType",
-      "fuelConsumptionUnit",
       "gearbox",
       "seatCount",
       "baggageCapacity",
       "fuelConsumption",
       "vehicleType",
+      "status",
     ];
 
     if (requiredFields.some((field) => !String(form[field] ?? "").trim())) {
@@ -68,40 +102,76 @@ function EmployeeCars() {
       Number(form.mileage) < 0 ||
       Number(form.seatCount) < 1 ||
       Number(form.baggageCapacity) < 0 ||
-      Number(form.fuelConsumption) < 0 ||
-      (form.fuelConsumptionUnit === "kWh/100 km" &&
-        Number(form.fuelConsumption) <= 0)
+      Number(form.fuelConsumption) <= 0
     ) {
       setError("Patikrinkite įvestus skaitinius duomenis.");
       return;
     }
 
     const car = {
-      ...form,
-      brand: form.manufacturer.trim(),
       manufacturer: form.manufacturer.trim(),
       model: form.model.trim(),
       year: Number(form.year),
       pricePerDay: Number(form.pricePerDay),
       mileage: Number(form.mileage),
+      licensePlate: form.licensePlate.trim(),
+      vinCode: form.vinCode.trim(),
       seatCount: Number(form.seatCount),
       baggageCapacity: Number(form.baggageCapacity),
       fuelConsumption: Number(form.fuelConsumption),
+      fuelType: form.fuelType,
+      gearbox: form.gearbox,
+      vehicleType: form.vehicleType,
+      status: form.status,
     };
 
-    if (editingId) {
-      updateCars(cars.map((item) => (item.id === editingId ? { ...car, id: editingId } : item)));
-    } else {
-      updateCars([...cars, { ...car, id: Date.now() }]);
-    }
-
-    setForm(emptyCar);
-    setEditingId(null);
+    setSaving(true);
     setError("");
+    let savedCar = null;
+    let photoUploaded = false;
+
+    try {
+      if (editingId) {
+        savedCar = await updateFleetCar(editingId, car);
+      } else {
+        savedCar = await createFleetCar(car);
+      }
+
+      if (photoFile) {
+        await uploadFleetCarPhoto(savedCar.id, photoFile);
+        photoUploaded = true;
+      }
+
+      setCars(await getManagedCars());
+      setForm(emptyCar);
+      setEditingId(null);
+      clearPhotoSelection();
+    } catch (requestError) {
+      if (savedCar) {
+        setEditingId(savedCar.id);
+        try {
+          setCars(await getManagedCars());
+        } catch (refreshError) {
+          setError(
+            `${requestError.message} Nepavyko atnaujinti sąrašo: ${refreshError.message}`,
+          );
+          return;
+        }
+      }
+
+      setError(
+        savedCar && photoFile && !photoUploaded
+          ? `Automobilio duomenys išsaugoti, bet nuotraukos įkelti nepavyko: ${requestError.message}`
+          : requestError.message,
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function editCar(car) {
     setEditingId(car.id);
+    clearPhotoSelection();
     setForm({
       ...emptyCar,
       ...car,
@@ -111,17 +181,24 @@ function EmployeeCars() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function removeCar(id) {
+  async function removeCar(id) {
     if (!window.confirm("Ar tikrai norite pašalinti šį automobilį?")) {
       return;
     }
 
-    updateCars(cars.filter((car) => car.id !== id));
+    setError("");
+    try {
+      await deleteFleetCar(id);
+      setCars(await getManagedCars());
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   }
 
   function cancelEdit() {
     setForm(emptyCar);
     setEditingId(null);
+    clearPhotoSelection();
     setError("");
   }
 
@@ -149,6 +226,42 @@ function EmployeeCars() {
             Modelis *
             <input name="model" value={form.model} onChange={handleChange} required />
           </label>
+          <div className="form-row">
+            <label>
+              Valstybinis numeris *
+              <input
+                name="licensePlate"
+                value={form.licensePlate}
+                onChange={handleChange}
+                required
+              />
+            </label>
+            <label>
+              VIN kodas *
+              <input
+                name="vinCode"
+                value={form.vinCode}
+                onChange={handleChange}
+                required
+              />
+            </label>
+            <label>
+              Automobilio nuotrauka (JPEG, PNG arba WEBP, iki 5 MB)
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) =>
+                  setPhotoFile(event.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+            {photoFile && (
+              <p className="form-hint">
+                Pasirinkta: {photoFile.name}
+              </p>
+            )}
+          </div>
           <div className="form-row">
             <label>
               Metai *
@@ -187,29 +300,16 @@ function EmployeeCars() {
               />
             </label>
             <label>
-              Kuro / energijos sąnaudos *
+              Kuro / energijos sąnaudos ({form.fuelType.toLocaleLowerCase("lt-LT") === "elektra" ? "kWh/100 km" : "l/100 km"}) *
               <input
                 name="fuelConsumption"
                 type="number"
-                min="0"
-                step="0.1"
+                min="0.01"
+                step="0.01"
                 value={form.fuelConsumption}
                 onChange={handleChange}
                 required
               />
-            </label>
-            <label>
-              Sąnaudų vienetas *
-              <select
-                name="fuelConsumptionUnit"
-                value={form.fuelConsumptionUnit}
-                onChange={handleChange}
-                required
-              >
-                <option value="">Pasirinkite</option>
-                <option value="l/100 km">l/100 km</option>
-                <option value="kWh/100 km">kWh/100 km</option>
-              </select>
             </label>
           </div>
           <div className="form-row">
@@ -217,11 +317,10 @@ function EmployeeCars() {
               Kuro tipas *
               <select name="fuelType" value={form.fuelType} onChange={handleChange} required>
                 <option value="">Pasirinkite</option>
-                <option value="Benzinas">Benzinas</option>
-                <option value="Dyzelinas">Dyzelinas</option>
-                <option value="Hibridas">Hibridas</option>
-                <option value="Elektra">Elektra</option>
-                <option value="Kita">Kita</option>
+                <option value="benzinas">Benzinas</option>
+                <option value="dyzelinas">Dyzelinas</option>
+                <option value="elektra">Elektra</option>
+                <option value="hibridas">Hibridas</option>
               </select>
             </label>
             <label>
@@ -261,24 +360,30 @@ function EmployeeCars() {
             Automobilio tipas *
             <select name="vehicleType" value={form.vehicleType} onChange={handleChange} required>
               <option value="">Pasirinkite</option>
-              <option value="Miesto automobilis">Miesto automobilis</option>
               <option value="Hečbekas">Hečbekas</option>
-              <option value="Sedanas">Sedanas</option>
-              <option value="Universalas">Universalas</option>
-              <option value="Visureigis">Visureigis</option>
-              <option value="Vienatūris">Vienatūris</option>
               <option value="Kupė">Kupė</option>
-              <option value="Kita">Kita</option>
+              <option value="Kabrioletas">Kabrioletas</option>
+              <option value="Universalas">Universalas</option>
+              <option value="Sedanas">Sedanas</option>
             </select>
           </label>
           <label>
-            Nuotraukos URL
-            <input name="image" value={form.image} onChange={handleChange} />
+            Automobilio būklė *
+            <select name="status" value={form.status} onChange={handleChange} required>
+              <option value="Laisva">Laisva</option>
+              <option value="Rezervuota">Rezervuota</option>
+              <option value="Tvarkoma">Tvarkoma</option>
+              <option value="Kita">Kita</option>
+            </select>
           </label>
           {error && <p className="error-message">{error}</p>}
           <div className="form-actions">
             <button type="submit" className="primary-button">
-              {editingId ? "Išsaugoti pakeitimus" : "Pridėti automobilį"}
+              {saving
+                ? "Saugoma..."
+                : editingId
+                  ? "Išsaugoti pakeitimus"
+                  : "Pridėti automobilį"}
             </button>
             {editingId && (
               <button type="button" className="secondary-button" onClick={cancelEdit}>
@@ -304,8 +409,13 @@ function EmployeeCars() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
+          {error && <p className="error-message" role="alert">{error}</p>}
           <div className="management-list">
-            {filteredCars.length === 0 ? (
+            {loading ? (
+              <div className="management-empty">Kraunami automobiliai...</div>
+            ) : error && cars.length === 0 ? (
+              <div className="management-empty" role="alert">{error}</div>
+            ) : filteredCars.length === 0 ? (
               <div className="management-empty">
                 Automobilių pagal paiešką nerasta.
               </div>
@@ -329,6 +439,7 @@ function EmployeeCars() {
                   <p>
                     {car.year} m. · {car.pricePerDay} € / diena
                   </p>
+                  <p>Būklė: {car.status}</p>
                 </div>
                 <div className="item-actions">
                   <button type="button" className="link-button" onClick={() => editCar(car)}>

@@ -2,6 +2,7 @@ import { initialCars } from "../data/mockReservations";
 import { API_URL } from "./api";
 
 const storageKey = "riedalt-cars";
+const API_ORIGIN = new URL(API_URL).origin;
 
 function addCarImage(car) {
   const manufacturer = (car.manufacturer || car.brand || "").toLocaleLowerCase();
@@ -12,7 +13,13 @@ function addCarImage(car) {
       item.model.toLocaleLowerCase() === model,
   );
 
-  return { ...car, image: matchingCar?.image };
+  return {
+    ...car,
+    brand: car.manufacturer || car.brand || "",
+    image: car.photoUrl
+      ? new URL(car.photoUrl, API_ORIGIN).toString()
+      : car.image || matchingCar?.image,
+  };
 }
 
 async function carRequest(path = "") {
@@ -34,6 +41,26 @@ async function carRequest(path = "") {
   return data;
 }
 
+async function fleetRequest(path = "", options = {}) {
+  const response = await fetch(`${API_URL}/cars${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || data?.detail || `API klaida: ${response.status}`,
+    );
+  }
+
+  return data;
+}
+
 export function getDbCars() {
   return carRequest().then((cars) => cars.map(addCarImage));
 }
@@ -42,6 +69,53 @@ export function getDbCar(id) {
   return carRequest(`/${encodeURIComponent(id)}`).then((car) =>
     car ? addCarImage(car) : null,
   );
+}
+
+export function getManagedCars() {
+  return fleetRequest("/management").then((cars) => cars.map(addCarImage));
+}
+
+export function createFleetCar(car) {
+  return fleetRequest("", {
+    method: "POST",
+    body: JSON.stringify(car),
+  }).then(addCarImage);
+}
+
+export function updateFleetCar(id, car) {
+  return fleetRequest(`/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(car),
+  }).then(addCarImage);
+}
+
+export async function uploadFleetCarPhoto(id, photo) {
+  const formData = new FormData();
+  formData.append("photo", photo);
+
+  const response = await fetch(
+    `${API_URL}/cars/management/${encodeURIComponent(id)}/photo`,
+    {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    },
+  );
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || data?.detail || `API klaida: ${response.status}`,
+    );
+  }
+
+  return addCarImage(data);
+}
+
+export function deleteFleetCar(id) {
+  return fleetRequest(`/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 
 export function getCars() {

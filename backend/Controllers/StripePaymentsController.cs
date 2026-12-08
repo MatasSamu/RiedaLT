@@ -134,14 +134,16 @@ public class StripePaymentsController(
                 });
             }
 
-            if (discount.Tipas == 1 &&
-                await db.Set<Mokėjimas>().AnyAsync(p =>
+            var maxUses = discount.MaksimalusPanaudojimųSkaičius ??
+                (discount.Tipas == 1 ? 1 : (int?)null);
+            if (maxUses.HasValue &&
+                await db.Set<Mokėjimas>().CountAsync(p =>
                     p.FkNuolaidosKodasidNuolaidosKodas ==
-                    discount.IdNuolaidosKodas))
+                    discount.IdNuolaidosKodas) >= maxUses.Value)
             {
                 return Conflict(new
                 {
-                    message = "Nuolaidos kodas jau panaudotas."
+                    message = "Nuolaidos kodas jau panaudotas maksimalų kartų skaičių."
                 });
             }
 
@@ -490,14 +492,16 @@ public class StripePaymentsController(
                 });
             }
 
-            if (discount.Tipas == 1 &&
-                await db.Set<Mokėjimas>().AnyAsync(p =>
+            var maxUses = discount.MaksimalusPanaudojimųSkaičius ??
+                (discount.Tipas == 1 ? 1 : (int?)null);
+            if (maxUses.HasValue &&
+                await db.Set<Mokėjimas>().CountAsync(p =>
                     p.FkNuolaidosKodasidNuolaidosKodas ==
-                    parsedId))
+                    parsedId) >= maxUses.Value)
             {
                 return Conflict(new
                 {
-                    message = "Vienkartinis kodas jau panaudotas."
+                    message = "Nuolaidos kodas jau panaudotas maksimalų kartų skaičių."
                 });
             }
 

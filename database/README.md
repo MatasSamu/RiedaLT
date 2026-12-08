@@ -38,7 +38,32 @@ Slaptažodžių nekelti į GitHub.
 
 `dotnet run`
 
-## 4. Duomenų bazės testavimas
+## 4. Administravimo funkcijų paruošimas
+
+Naujos duomenų bazės lauką jau turi iš `database/riedalt.sql`. Jei duomenų bazė
+sukurta anksčiau, MySQL Workbench pasirink `riedalt` schemą ir vieną kartą
+įvykdyk šią užklausą:
+
+```sql
+ALTER TABLE `nuolaidos_kodas`
+ADD COLUMN `maksimalus panaudojimų skaičius` int DEFAULT NULL;
+```
+
+`riedalt.sql` yra skirtas pradinei instaliacijai ir pakartotinai jį paleidus
+esami duomenys bus ištrinti.
+
+Demo aplinkoje darbuotojo ir administratoriaus paskyras sukurti vieną kartą:
+
+`dotnet run -- --seed-demo`
+
+Baigus seederio darbą sustabdyti backend su `Ctrl + C` ir paleisti įprastai su `dotnet run`.
+Darbuotojas gali valdyti automobilius, o administratorius – kurti, peržiūrėti ir išjungti
+nuolaidų kodus. Abiejų puslapių pakeitimai išsaugomi MySQL duomenų bazėje. Automobilio
+pašalinti negalima, jei prie jo yra susietų rezervacijų istorija.
+
+API užklausų pavyzdžiai pateikti faile `backend/management-api.http`.
+
+## 5. Duomenų bazės testavimas
 
 Naršyklėje atidaryti:
 
@@ -46,7 +71,7 @@ Naršyklėje atidaryti:
 
 Pirmasis adresas turi grąžinti connected: true, antrasis – penkias rezervacijų būsenas.
 
-## 5. Duomenų bazės struktūra
+## 6. Duomenų bazės struktūra
 
 - 21 lentelė
 - 22 išoriniai raktai

@@ -1,0 +1,94 @@
+@baseUrl = http://localhost:5037
+
+### Employee: list all fleet cars
+GET {{baseUrl}}/api/cars/management
+
+### Employee: create a car
+POST {{baseUrl}}/api/cars
+Content-Type: application/json
+
+{
+  "manufacturer": "Toyota",
+  "model": "Corolla",
+  "year": 2022,
+  "mileage": 25000,
+  "licensePlate": "TST123",
+  "vinCode": "JTDBR32E720123456",
+  "pricePerDay": 42.00,
+  "seatCount": 5,
+  "baggageCapacity": 470,
+  "fuelConsumption": 5.2,
+  "status": "Laisva",
+  "fuelType": "benzinas",
+  "gearbox": "Automatinė",
+  "vehicleType": "Sedanas"
+}
+
+### Employee: update a car
+PUT {{baseUrl}}/api/cars/1
+Content-Type: application/json
+
+{
+  "manufacturer": "BMW",
+  "model": "320d",
+  "year": 2021,
+  "mileage": 65000,
+  "licensePlate": "TST001",
+  "vinCode": "TESTVIN0000000001",
+  "pricePerDay": 45.00,
+  "seatCount": 5,
+  "baggageCapacity": 480,
+  "fuelConsumption": 4.8,
+  "status": "Laisva",
+  "fuelType": "dyzelinas",
+  "gearbox": "Automatinė",
+  "vehicleType": "Sedanas"
+}
+
+### Employee: upload or replace a car photo (replace ./car.jpg with a local image path)
+POST {{baseUrl}}/api/cars/management/1/photo
+Content-Type: multipart/form-data; boundary=RiedaPhotoBoundary
+
+--RiedaPhotoBoundary
+Content-Disposition: form-data; name="photo"; filename="car.jpg"
+Content-Type: image/jpeg
+
+< ./car.jpg
+--RiedaPhotoBoundary--
+
+### Employee: delete a car without reservation history
+DELETE {{baseUrl}}/api/cars/1
+
+### Employee: missing car returns 404
+GET {{baseUrl}}/api/cars/management/999999
+
+### Administrator: list discount codes
+GET {{baseUrl}}/api/discount-codes
+
+### Administrator: generate a multi-use discount code
+POST {{baseUrl}}/api/discount-codes
+Content-Type: application/json
+
+{
+  "amount": 10,
+  "maxUses": 5,
+  "validFrom": "2026-12-08T00:00:00Z",
+  "validUntil": "2027-01-07T00:00:00Z"
+}
+
+### Administrator: generate an unlimited-use discount code
+POST {{baseUrl}}/api/discount-codes
+Content-Type: application/json
+
+{
+  "amount": 10,
+  "maxUses": null,
+  "validFrom": "2026-12-08T00:00:00Z",
+  "validUntil": "2027-01-07T00:00:00Z"
+}
+
+### Administrator: deactivate a discount code without deleting its history
+DELETE {{baseUrl}}/api/discount-codes/1
+
+### Administrator: permanently delete an unused discount code
+DELETE {{baseUrl}}/api/discount-codes/1/permanent

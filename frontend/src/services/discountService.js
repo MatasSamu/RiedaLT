@@ -1,3 +1,5 @@
+import { API_URL } from "./api";
+
 const storageKey = "riedalt-discount-codes";
 
 const initialDiscountCodes = [
@@ -43,6 +45,78 @@ export function getDiscountCodes() {
 
 export function saveDiscountCodes(codes) {
   localStorage.setItem(storageKey, JSON.stringify(codes));
+}
+
+async function adminDiscountRequest(path = "", options = {}) {
+  const response = await fetch(`${API_URL}/discount-codes${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+  const data = response.status === 204
+    ? null
+    : await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || data?.detail || `API klaida: ${response.status}`,
+    );
+  }
+
+  return data;
+}
+
+function mapAdminDiscount(discount) {
+  return {
+    id: discount.id,
+    code: discount.code,
+    amount: discount.amount,
+    validFrom: discount.validFrom.slice(0, 10),
+    validUntil: discount.validUntil.slice(0, 10),
+    type: discount.type,
+    maxUses: discount.maxUses,
+    active: discount.active,
+    uses: discount.uses,
+  };
+}
+
+export async function getAdminDiscountCodes() {
+  const discounts = await adminDiscountRequest();
+  return discounts.map(mapAdminDiscount);
+}
+
+export async function createAdminDiscountCode({
+  amount,
+  maxUses,
+  validFrom,
+  validUntil,
+}) {
+  const discount = await adminDiscountRequest("", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: Number(amount),
+      maxUses: maxUses == null ? null : Number(maxUses),
+      validFrom: `${validFrom}T00:00:00Z`,
+      validUntil: `${validUntil}T00:00:00Z`,
+    }),
+  });
+
+  return mapAdminDiscount(discount);
+}
+
+export function deactivateAdminDiscountCode(id) {
+  return adminDiscountRequest(`/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function deleteAdminDiscountCode(id) {
+  return adminDiscountRequest(`/${encodeURIComponent(id)}/permanent`, {
+    method: "DELETE",
+  });
 }
 
 function getPrefix(amount) {

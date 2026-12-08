@@ -1,6 +1,6 @@
 import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { getCars } from "../../services/carService";
+import { getDbCar } from "../../services/carService";
 import { checkAvailability, createDbReservation } from "../../services/reservationApi";
 
 import { getCurrentUser } from "../../services/authService";
@@ -29,7 +29,9 @@ function ReservationForm() {
   const navigate = useNavigate();
 
   const carId = Number(searchParams.get("carId"));
-  const car = getCars().find((item) => item.id === carId);
+  const [car, setCar] = useState(null);
+  const [carLoading, setCarLoading] = useState(true);
+  const [carError, setCarError] = useState("");
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -54,6 +56,36 @@ function ReservationForm() {
       .catch((err) => setServicesError(err.message))
       .finally(() => setServicesLoading(false));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!Number.isInteger(carId) || carId < 1) {
+      setCarError("Pasirinkite galiojantį automobilį.");
+      setCarLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    getDbCar(carId)
+      .then((data) => {
+        if (active) {
+          setCar(data);
+          if (!data) setCarError("Automobilis nerastas arba nepasiekiamas.");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setCarError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setCarLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [carId]);
 
   const validDates =
     startDate && endDate && startDate >= today && endDate > startDate;
@@ -165,10 +197,19 @@ function ReservationForm() {
     } finally { setSubmitting(false); }
   }
 
-  if (!car) {
+  if (carLoading) {
     return (
       <main className="page-container">
-        <h1>Automobilis nerastas</h1>
+        <p role="status">Kraunama automobilio informacija...</p>
+      </main>
+    );
+  }
+
+  if (carError || !car) {
+    return (
+      <main className="page-container">
+        <h1>Nepavyko įkelti automobilio</h1>
+        {carError && <p role="alert">{carError}</p>}
         <Link to="/cars">Grįžti į automobilius</Link>
       </main>
     );

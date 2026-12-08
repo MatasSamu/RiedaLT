@@ -13,5 +13,6 @@ public sealed record CarResponse(
     double FuelConsumption,
     string FuelType,
     string Gearbox,
-    string VehicleType
+    string VehicleType,
+    string? PhotoUrl
 );

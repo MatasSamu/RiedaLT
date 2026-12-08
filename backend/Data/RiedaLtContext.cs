@@ -165,6 +165,9 @@ public partial class RiedaLtContext : DbContext
                 .HasColumnName("paros kaina");
             entity.Property(e => e.PavarųDėžė).HasColumnName("pavarų dėžė");
             entity.Property(e => e.Rida).HasColumnName("rida");
+            entity.Property(e => e.NuotraukosFailoPavadinimas)
+                .HasMaxLength(255)
+                .HasColumnName("nuotraukos failo pavadinimas");
             entity.Property(e => e.ValstybiniaiNumeriai)
                 .HasMaxLength(255)
                 .HasColumnName("valstybiniai numeriai");
@@ -416,6 +419,8 @@ public partial class RiedaLtContext : DbContext
             entity.Property(e => e.NuolaidosDydis)
                 .HasPrecision(10)
                 .HasColumnName("nuolaidos dydis");
+            entity.Property(e => e.MaksimalusPanaudojimųSkaičius)
+                .HasColumnName("maksimalus panaudojimų skaičius");
             entity.Property(e => e.Tipas).HasColumnName("tipas");
 
             entity.HasOne(d => d.FkDarbuotojasidDarbuotojasNavigation).WithMany(p => p.NuolaidosKodas)

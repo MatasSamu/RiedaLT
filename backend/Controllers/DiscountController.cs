@@ -15,7 +15,10 @@ public class DiscountsController(RiedaLtContext db) : ControllerBase
     public record DiscountRequest(string? Code);
 
     [HttpPost]
-    public async Task<IActionResult> Preview(int id, DiscountRequest request)
+    public async Task<IActionResult> Preview(
+        int id,
+        DiscountRequest request,
+        CancellationToken cancellationToken)
     {
         var clientId = int.Parse(
             User.FindFirstValue(ClaimTypes.NameIdentifier)!
@@ -25,7 +28,8 @@ public class DiscountsController(RiedaLtContext db) : ControllerBase
             .AsNoTracking()
             .FirstOrDefaultAsync(r =>
                 r.IdRezervacija == id &&
-                r.FkKlientasidKlientas == clientId
+                r.FkKlientasidKlientas == clientId,
+                cancellationToken
             );
 
         if (reservation is null)
@@ -53,7 +57,7 @@ public class DiscountsController(RiedaLtContext db) : ControllerBase
             .AsNoTracking()
             .Where(d => d.Kodas == code)
             .Take(2)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         if (matches.Count != 1)
             return BadRequest(new
@@ -79,13 +83,17 @@ public class DiscountsController(RiedaLtContext db) : ControllerBase
                 message = "Neteisingi nuolaidos kodo nustatymai."
             });
 
-        if (discount.Tipas == 1 &&
-            await db.Set<Mokėjimas>().AnyAsync(p =>
-                p.FkNuolaidosKodasidNuolaidosKodas ==
-                discount.IdNuolaidosKodas))
+        var maxUses = discount.MaksimalusPanaudojimųSkaičius ??
+            (discount.Tipas == 1 ? 1 : (int?)null);
+        if (maxUses.HasValue &&
+            await db.Set<Mokėjimas>().CountAsync(
+                payment =>
+                    payment.FkNuolaidosKodasidNuolaidosKodas ==
+                    discount.IdNuolaidosKodas,
+                cancellationToken) >= maxUses.Value)
             return Conflict(new
             {
-                message = "Vienkartinis nuolaidos kodas jau panaudotas."
+                message = "Nuolaidos kodas jau panaudotas maksimalų kartų skaičių."
             });
 
         var percentage = discount.NuolaidosDydis.Value;

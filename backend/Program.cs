@@ -19,6 +19,8 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<PriceCalculationService>();
+builder.Services.AddScoped<ICarManagementService, CarManagementService>();
+builder.Services.AddScoped<IDiscountCodeService, DiscountCodeService>();
 
 builder.Services
     .AddAuthentication(
@@ -64,6 +66,10 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+var webRootPath = app.Environment.WebRootPath ??
+    Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+Directory.CreateDirectory(Path.Combine(webRootPath, "car-images"));
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -74,6 +80,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseStaticFiles();
 app.UseCors("FrontendPolicy");
 
 app.UseAuthentication();

@@ -35,6 +35,8 @@ public partial class Automobilis
 
     public int IdAutomobilis { get; set; }
 
+    public string? NuotraukosFailoPavadinimas { get; set; }
+
     public virtual AutomobilioBūsena BūsenaNavigation { get; set; } = null!;
 
     public virtual KuroTipas KuroTipasNavigation { get; set; } = null!;

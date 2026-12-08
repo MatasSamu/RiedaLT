@@ -541,6 +541,11 @@
   white-space: nowrap;
 }
 
+.code-status-inactive {
+  background: #fff0ef;
+  color: #b3261e;
+}
+
 .management-layout {
   display: grid;
   grid-template-columns: minmax(280px, 0.8fr) minmax(400px, 1.2fr);
@@ -584,6 +589,18 @@
 .management-card input:focus {
   outline: 2px solid rgba(225, 107, 61, 0.25);
   border-color: #e16b3d;
+}
+
+.management-card .discount-unlimited-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+
+.management-card .discount-unlimited-option input {
+  width: auto;
+  padding: 0;
+  accent-color: #e16b3d;
 }
 
 .form-row {
@@ -761,6 +778,15 @@
 
 .delete-code-button:hover {
   background: #fbd8d5;
+}
+
+.delete-code-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.delete-code-button:disabled:hover {
+  background: #fff0ef;
 }
 
 @media (max-width: 850px) {

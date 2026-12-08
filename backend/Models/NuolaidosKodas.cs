@@ -21,6 +21,8 @@ public partial class NuolaidosKodas
 
     public decimal? NuolaidosDydis { get; set; }
 
+    public int? MaksimalusPanaudojimųSkaičius { get; set; }
+
     public virtual Darbuotojas FkDarbuotojasidDarbuotojasNavigation { get; set; } = null!;
 
     public virtual ICollection<Mokėjimas> Mokėjimas { get; set; } = new List<Mokėjimas>();
