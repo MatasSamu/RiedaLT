@@ -12,13 +12,24 @@ function addCarImage(car) {
       (item.manufacturer || item.brand).toLocaleLowerCase() === manufacturer &&
       item.model.toLocaleLowerCase() === model,
   );
+  const storedImage = car.image
+    ? new URL(car.image, API_ORIGIN)
+    : null;
+  const localImage =
+    storedImage?.origin === API_ORIGIN &&
+    storedImage.pathname.startsWith("/car-images/")
+      ? storedImage.toString()
+      : null;
 
   return {
     ...car,
     brand: car.manufacturer || car.brand || "",
     image: car.photoUrl
       ? new URL(car.photoUrl, API_ORIGIN).toString()
-      : car.image || matchingCar?.image,
+      : localImage ||
+        (matchingCar?.image
+          ? new URL(matchingCar.image, API_ORIGIN).toString()
+          : undefined),
   };
 }
 
@@ -122,13 +133,13 @@ export function getCars() {
   const storedCars = localStorage.getItem(storageKey);
 
   if (!storedCars) {
-    return initialCars;
+    return initialCars.map(addCarImage);
   }
 
   try {
-    return JSON.parse(storedCars);
+    return JSON.parse(storedCars).map(addCarImage);
   } catch {
-    return initialCars;
+    return initialCars.map(addCarImage);
   }
 }
 

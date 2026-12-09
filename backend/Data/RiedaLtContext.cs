@@ -165,9 +165,6 @@ public partial class RiedaLtContext : DbContext
                 .HasColumnName("paros kaina");
             entity.Property(e => e.PavarųDėžė).HasColumnName("pavarų dėžė");
             entity.Property(e => e.Rida).HasColumnName("rida");
-            entity.Property(e => e.NuotraukosFailoPavadinimas)
-                .HasMaxLength(255)
-                .HasColumnName("nuotraukos failo pavadinimas");
             entity.Property(e => e.ValstybiniaiNumeriai)
                 .HasMaxLength(255)
                 .HasColumnName("valstybiniai numeriai");

@@ -26,8 +26,7 @@ export const initialCars = [
     baggageCapacity: 480,
     fuelConsumption: 4.8,
     vehicleType: "Sedanas",
-    image:
-      "https://images.unsplash.com/photo-1555215695-3004980ad54e?w=900",
+    image: "/car-images/fallback-bmw.jpg",
   },
   {
     id: 2,
@@ -44,8 +43,7 @@ export const initialCars = [
     baggageCapacity: 460,
     fuelConsumption: 5.2,
     vehicleType: "Sedanas",
-    image:
-      "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=900",
+    image: "/car-images/fallback-audi.jpg",
   },
   {
     id: 3,
@@ -62,8 +60,7 @@ export const initialCars = [
     baggageCapacity: 455,
     fuelConsumption: 6.1,
     vehicleType: "Sedanas",
-    image:
-      "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?w=900",
+    image: "/car-images/fallback-mercedes.jpg",
   },
 ];
 

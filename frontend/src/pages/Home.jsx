@@ -1,10 +1,35 @@
 import { Link } from "react-router-dom";
-import { getCars } from "../services/carService";
-import { useState } from "react";
+import { getDbCars } from "../services/carService";
+import { useEffect, useState } from "react";
 
 function Home() {
-  const [cars] = useState(getCars);
+  const [cars, setCars] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const featuredCars = cars.slice(0, 3);
+
+  useEffect(() => {
+    let active = true;
+
+    getDbCars()
+      .then((data) => {
+        if (active) {
+          setCars(data);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   return (
     <main className="home-page">
@@ -35,7 +60,12 @@ function Home() {
 
         <div className="home-hero-visual">
           <div className="hero-image-frame">
-            <img src={featuredCars[0]?.image} alt="BMW 320d automobilis" />
+            {featuredCars[0]?.image && (
+              <img
+                src={featuredCars[0].image}
+                alt={`${featuredCars[0].brand} ${featuredCars[0].model}`}
+              />
+            )}
           </div>
         </div>
       </section>
@@ -51,49 +81,70 @@ function Home() {
           </Link>
         </div>
 
-        <div className="car-list">
-          {featuredCars.map((car) => (
-            <article className="car-card" key={car.id}>
-              <div className="car-card-image">
-                {car.image ? (
-                  <img src={car.image} alt={`${car.brand} ${car.model}`} />
-                ) : (
-                  <span>{car.brand}</span>
-                )}
-              </div>
+        {loading && <p role="status">Kraunami automobiliai...</p>}
+        {error && (
+          <section className="empty-state" role="alert">
+            <h3>Nepavyko įkelti automobilių</h3>
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setReloadKey((key) => key + 1);
+              }}
+            >
+              Bandyti dar kartą
+            </button>
+          </section>
+        )}
+        {!loading && !error && featuredCars.length === 0 && (
+          <p>Šiuo metu automobilių nėra.</p>
+        )}
+        {!loading && !error && featuredCars.length > 0 && (
+          <div className="car-list">
+            {featuredCars.map((car) => (
+              <article className="car-card" key={car.id}>
+                <div className="car-card-image">
+                  {car.image ? (
+                    <img src={car.image} alt={`${car.brand} ${car.model}`} />
+                  ) : (
+                    <span>{car.brand}</span>
+                  )}
+                </div>
 
-              <div className="car-card-info">
-                <h3>
-                  <Link to={`/cars/${car.id}`}>
-                    {car.manufacturer || car.brand} {car.model}
-                  </Link>
-                </h3>
-
-                <p>Pagaminimo metai: {car.year}</p>
-
-                <div className="car-card-bottom">
-                  <p>
-                    <strong>{car.pricePerDay} €</strong> / diena
-                  </p>
-
-                  <div className="home-card-actions">
-                    <Link
-                      to={`/reservations/new?carId=${car.id}`}
-                      className="car-reserve-button"
-                    >
-                      Rezervuoti
+                <div className="car-card-info">
+                  <h3>
+                    <Link to={`/cars/${car.id}`}>
+                      {car.manufacturer || car.brand} {car.model}
                     </Link>
+                  </h3>
+
+                  <p>Pagaminimo metai: {car.year}</p>
+
+                  <div className="car-card-bottom">
+                    <p>
+                      <strong>{car.pricePerDay} €</strong> / diena
+                    </p>
+
+                    <div className="home-card-actions">
+                      <Link
+                        to={`/reservations/new?carId=${car.id}`}
+                        className="car-reserve-button"
+                      >
+                        Rezervuoti
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="home-stats">
         <div>
-          <strong>{cars.length}+</strong>
+          <strong>{loading ? "…" : cars.length}</strong>
           <span>Automobilių pasirinkimas</span>
         </div>
         <div>

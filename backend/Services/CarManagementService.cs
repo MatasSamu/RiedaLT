@@ -156,18 +156,15 @@ public sealed class CarManagementService(
         var photoDirectory = GetPhotoDirectory();
         Directory.CreateDirectory(photoDirectory);
 
-        var fileName = $"{Guid.NewGuid():N}{extension}";
+        DeletePhotoFiles(id);
+
+        var fileName = $"{id}{extension}";
         var filePath = Path.Combine(photoDirectory, fileName);
         await File.WriteAllBytesAsync(
             filePath,
             imageBytes,
             cancellationToken);
 
-        var oldFileName = car.NuotraukosFailoPavadinimas;
-        car.NuotraukosFailoPavadinimas = fileName;
-        await db.SaveChangesAsync(cancellationToken);
-
-        DeletePhotoFile(oldFileName);
         return Map(car);
     }
 
@@ -191,11 +188,10 @@ public sealed class CarManagementService(
             return CarDeleteResult.HasReservations;
         }
 
-        var photoFileName = car.NuotraukosFailoPavadinimas;
         db.Set<Automobilis>().Remove(car);
         await db.SaveChangesAsync(cancellationToken);
 
-        DeletePhotoFile(photoFileName);
+        DeletePhotoFiles(id);
         return CarDeleteResult.Deleted;
     }
 
@@ -206,15 +202,19 @@ public sealed class CarManagementService(
         return Path.Combine(webRootPath, "car-images");
     }
 
-    private void DeletePhotoFile(string? fileName)
+    private void DeletePhotoFiles(int id)
     {
-        if (string.IsNullOrWhiteSpace(fileName))
+        var photoDirectory = GetPhotoDirectory();
+        if (!Directory.Exists(photoDirectory))
             return;
 
-        var safeFileName = Path.GetFileName(fileName);
-        var filePath = Path.Combine(GetPhotoDirectory(), safeFileName);
-        if (System.IO.File.Exists(filePath))
-            System.IO.File.Delete(filePath);
+        foreach (var filePath in Directory.EnumerateFiles(
+                     photoDirectory,
+                     $"{id}.*",
+                     SearchOption.TopDirectoryOnly))
+        {
+            File.Delete(filePath);
+        }
     }
 
     private static string? GetImageExtension(byte[] bytes)
@@ -366,7 +366,7 @@ public sealed class CarManagementService(
         car.KėbuloTipasNavigation = references.VehicleType;
     }
 
-    private static CarManagementResponse Map(Automobilis car) =>
+    private CarManagementResponse Map(Automobilis car) =>
         new(
             car.IdAutomobilis,
             car.Markė,
@@ -383,10 +383,22 @@ public sealed class CarManagementService(
             car.KuroTipasNavigation.Name,
             car.PavarųDėžėNavigation.Name,
             car.KėbuloTipasNavigation.Name,
-            car.NuotraukosFailoPavadinimas is null
-                ? null
-                : $"/car-images/{car.NuotraukosFailoPavadinimas}"
+            GetPhotoUrl(car.IdAutomobilis)
         );
+
+    private string? GetPhotoUrl(int id)
+    {
+        var photoDirectory = GetPhotoDirectory();
+
+        return Directory.Exists(photoDirectory) &&
+            Directory.EnumerateFiles(
+                    photoDirectory,
+                    $"{id}.*",
+                    SearchOption.TopDirectoryOnly)
+                .Any()
+            ? $"/api/cars/{id}/photo"
+            : null;
+    }
 
     private sealed record CarReferences(
         AutomobilioBūsena Status,

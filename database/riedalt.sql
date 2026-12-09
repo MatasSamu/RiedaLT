@@ -178,7 +178,6 @@ CREATE TABLE `automobilis` (
   `pavarų dėžė` int NOT NULL,
   `kėbulo tipas` int NOT NULL,
   `id_Automobilis` int NOT NULL AUTO_INCREMENT,
-  `nuotraukos failo pavadinimas` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id_Automobilis`),
   KEY `fk_Automobilis_1` (`kuro tipas`),
   KEY `fk_Automobilis_2` (`pavarų dėžė`),
