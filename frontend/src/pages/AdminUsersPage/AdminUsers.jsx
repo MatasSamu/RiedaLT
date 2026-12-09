@@ -1,25 +1,59 @@
 
-import { useState } from "react";
-import { getCurrentUser, getUsers, updateUserRole } from "../../services/authService";
+import { useEffect, useState } from "react";
+import {
+  getAdminUsers,
+  getCurrentUser,
+  updateAdminEmployeeRole,
+} from "../../services/authService";
 import "./AdminUsers.css";
 
 function AdminUsers() {
-  const [users, setUsers] = useState(() => getUsers());
+  const [users, setUsers] = useState([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [updatingEmployeeId, setUpdatingEmployeeId] = useState(null);
 
   const currentUser = getCurrentUser();
 
-  function handleRoleChange(userId, newRole) {
+  useEffect(() => {
+    let active = true;
+
+    getAdminUsers()
+      .then((data) => {
+        if (active) setUsers(data);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleRoleChange(employeeId, newRole) {
     setMessage("");
     setError("");
+    setUpdatingEmployeeId(employeeId);
 
     try {
-      updateUserRole(userId, newRole);
-      setUsers(getUsers());
+      await updateAdminEmployeeRole(employeeId, newRole);
+      setUsers((currentUsers) =>
+        currentUsers.map((user) =>
+          user.userType === "employee" && user.id === employeeId
+            ? { ...user, role: newRole }
+            : user,
+        ),
+      );
       setMessage("Naudotojo rolė sėkmingai pakeista.");
     } catch (err) {
       setError(err.message);
+    } finally {
+      setUpdatingEmployeeId(null);
     }
   }
 
@@ -35,7 +69,7 @@ function AdminUsers() {
         <p className="home-subtitle">ADMINISTRAVIMAS</p>
         <h1>Naudotojų sąrašas</h1>
         <p className="page-description">
-          Peržiūrėkite registruotus naudotojus ir keiskite jų roles.
+          Peržiūrėkite registruotus naudotojus ir keiskite darbuotojų roles.
         </p>
       </section>
 
@@ -66,17 +100,18 @@ function AdminUsers() {
                 <th>Naudotojas</th>
                 <th>El. paštas</th>
                 <th>Dabartinė rolė</th>
-                <th>Pakeisti rolę</th>
+                <th>Darbuotojo rolė</th>
               </tr>
             </thead>
 
             <tbody>
               {users.map((user) => {
                 const isSelf =
+                  user.userType === "employee" &&
                   String(currentUser?.id) === String(user.id);
 
                 return (
-                  <tr key={user.id}>
+                  <tr key={`${user.userType}-${user.id}`}>
                     <td>
                       <div className="admin-user-info">
                         <span className="admin-user-avatar">
@@ -104,23 +139,30 @@ function AdminUsers() {
                     </td>
 
                     <td>
-                      <select
-                        value={user.role || "customer"}
-                        onChange={(e) =>
-                          handleRoleChange(user.id, e.target.value)
-                        }
-                        disabled={isSelf}
-                        aria-label={`Keisti ${user.firstName || "naudotojo"} rolę`}
-                      >
-                        <option value="customer">Klientas</option>
-                        <option value="employee">Darbuotojas</option>
-                        <option value="admin">Administratorius</option>
-                      </select>
-
-                      {isSelf && (
+                      {user.userType === "customer" ? (
                         <span className="admin-user-self">
-                          Jūsų paskyra
+                          Kliento rolė
                         </span>
+                      ) : (
+                        <>
+                          <select
+                            value={user.role}
+                            onChange={(e) =>
+                              handleRoleChange(user.id, e.target.value)
+                            }
+                            disabled={isSelf || updatingEmployeeId !== null}
+                            aria-label={`Keisti ${user.firstName || "darbuotojo"} rolę`}
+                          >
+                            <option value="employee">Darbuotojas</option>
+                            <option value="admin">Administratorius</option>
+                          </select>
+
+                          {isSelf && (
+                            <span className="admin-user-self">
+                              Jūsų paskyra
+                            </span>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>
@@ -129,7 +171,11 @@ function AdminUsers() {
             </tbody>
           </table>
 
-          {users.length === 0 && (
+          {loading && (
+            <div className="admin-users-empty">Kraunami naudotojai...</div>
+          )}
+
+          {!loading && !error && users.length === 0 && (
             <div className="admin-users-empty">
               Naudotojų dar nėra.
             </div>

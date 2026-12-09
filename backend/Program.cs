@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using RiedaLT.Api.Data;
+using RiedaLT.Api.Models;
 using RiedaLT.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +20,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IAdminUsersService, AdminUsersService>();
 builder.Services.AddScoped<PriceCalculationService>();
 builder.Services.AddScoped<ICarManagementService, CarManagementService>();
 builder.Services.AddScoped<IDiscountCodeService, DiscountCodeService>();
@@ -48,6 +51,42 @@ builder.Services
         {
             context.Response.StatusCode = 403;
             return Task.CompletedTask;
+        };
+
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var principal = context.Principal;
+            var role = principal?.FindFirstValue(ClaimTypes.Role);
+            if (role is not ("admin" or "employee"))
+                return;
+
+            if (!int.TryParse(
+                    principal?.FindFirstValue(ClaimTypes.NameIdentifier),
+                    out var employeeId))
+            {
+                context.RejectPrincipal();
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices
+                .GetRequiredService<RiedaLtContext>();
+            var positionName = await db.Set<Darbuotojas>()
+                .AsNoTracking()
+                .Where(employee => employee.IdDarbuotojas == employeeId)
+                .Select(employee => employee.PareigosNavigation.Name)
+                .SingleOrDefaultAsync(
+                    context.HttpContext.RequestAborted);
+
+            var currentRole = positionName is null
+                ? null
+                : positionName.Equals(
+                    "Administratorius",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? "admin"
+                    : "employee";
+
+            if (currentRole != role)
+                context.RejectPrincipal();
         };
     });
 

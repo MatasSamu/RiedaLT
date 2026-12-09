@@ -1,7 +1,4 @@
 import { API_URL } from "./api";
-import { initialUsers } from "../data/mockReservations";
-
-const USERS_KEY = "riedalt-users";
 
 let currentUser = null;
 
@@ -94,55 +91,46 @@ export function getCurrentUser() {
   return currentUser;
 }
 
+async function adminUsersRequest(path = "", options = {}) {
+  const response = await fetch(`${API_URL}/admin/users${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+  const data = response.status === 204
+    ? null
+    : await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || data?.detail || `API klaida: ${response.status}`,
+    );
+  }
+
+  return data;
+}
+
+export function getAdminUsers() {
+  return adminUsersRequest();
+}
+
+export function updateAdminEmployeeRole(employeeId, role) {
+  return adminUsersRequest(
+    `/employees/${encodeURIComponent(employeeId)}/role`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ role }),
+    },
+  );
+}
+
 export async function logoutUser() {
   await authRequest("logout", {
     method: "POST",
   });
 
   currentUser = null;
-}
-
-// Laikinas suderinamumas su administratoriaus funkcionalumu
-
-export function getUsers() {
-  const storedUsers = localStorage.getItem(USERS_KEY);
-
-  return storedUsers
-    ? JSON.parse(storedUsers)
-    : initialUsers;
-}
-
-export function updateUserRole(userId, newRole) {
-  if (currentUser?.role !== "admin") {
-    throw new Error(
-      "Tik administratorius gali keisti naudotojų roles."
-    );
-  }
-
-  const allowedRoles = ["customer", "employee", "admin"];
-
-  if (!allowedRoles.includes(newRole)) {
-    throw new Error("Neteisinga naudotojo rolė.");
-  }
-
-  const users = getUsers();
-
-  if (!users.some(
-    user => String(user.id) === String(userId)
-  )) {
-    throw new Error("Naudotojas nerastas.");
-  }
-
-  const updatedUsers = users.map(user =>
-    String(user.id) === String(userId)
-      ? { ...user, role: newRole }
-      : user
-  );
-
-  localStorage.setItem(
-    USERS_KEY,
-    JSON.stringify(updatedUsers)
-  );
-
-  return updatedUsers;
 }

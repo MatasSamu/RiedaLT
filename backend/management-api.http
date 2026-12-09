@@ -1,5 +1,24 @@
 @baseUrl = http://localhost:5037
 
+### Administrator: list customers and employees
+GET {{baseUrl}}/api/admin/users
+
+### Administrator: promote an employee to administrator
+PUT {{baseUrl}}/api/admin/users/employees/2/role
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### Administrator: change an administrator to employee
+PUT {{baseUrl}}/api/admin/users/employees/2/role
+Content-Type: application/json
+
+{
+  "role": "employee"
+}
+
 ### Employee: list all fleet cars
 GET {{baseUrl}}/api/cars/management
 
