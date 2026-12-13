@@ -765,30 +765,6 @@
   gap: 12px;
 }
 
-.delete-code-button {
-  padding: 9px 11px;
-  border: 0;
-  border-radius: 6px;
-  background: #fff0ef;
-  color: #b3261e;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.delete-code-button:hover {
-  background: #fbd8d5;
-}
-
-.delete-code-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.delete-code-button:disabled:hover {
-  background: #fff0ef;
-}
-
 @media (max-width: 850px) {
   .car-list {
     grid-template-columns: repeat(2, 1fr);

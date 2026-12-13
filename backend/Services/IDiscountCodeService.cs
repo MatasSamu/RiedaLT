@@ -15,19 +15,4 @@ public interface IDiscountCodeService
         int employeeId,
         CreateDiscountCodeRequest request,
         CancellationToken cancellationToken);
-
-    Task<bool> DeactivateAsync(
-        int id,
-        CancellationToken cancellationToken);
-
-    Task<DiscountCodeDeleteResult> DeletePermanentlyAsync(
-        int id,
-        CancellationToken cancellationToken);
-}
-
-public enum DiscountCodeDeleteResult
-{
-    Deleted,
-    NotFound,
-    HasPayments
 }
