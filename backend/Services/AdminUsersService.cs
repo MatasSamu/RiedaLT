@@ -13,6 +13,8 @@ public sealed class AdminUsersService(RiedaLtContext db)
     {
         var customers = await db.Set<Klientas>()
             .AsNoTracking()
+            .Where(customer =>
+                !customer.ElPaštas.EndsWith(AccountService.DeletedEmailDomain))
             .Select(customer => new AdminUserResponse(
                 customer.IdKlientas,
                 customer.Vardas,
@@ -24,6 +26,8 @@ public sealed class AdminUsersService(RiedaLtContext db)
 
         var employees = await db.Set<Darbuotojas>()
             .AsNoTracking()
+            .Where(employee =>
+                !employee.Elpaštas.EndsWith(AccountService.DeletedEmailDomain))
             .Select(employee => new AdminUserResponse(
                 employee.IdDarbuotojas,
                 employee.Vardas,

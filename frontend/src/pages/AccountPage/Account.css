@@ -1,0 +1,46 @@
+.account-page .management-card + .management-card {
+  margin-top: 24px;
+}
+
+.account-selector select {
+  width: 100%;
+}
+
+.account-self {
+  color: #5d6f64;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.account-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 24px;
+  margin: 0 0 24px;
+}
+
+.account-details dt {
+  color: #5d6f64;
+  font-weight: 700;
+}
+
+.account-details dd {
+  margin: 0;
+  color: #1e352b;
+}
+
+.account-delete-button {
+  padding: 12px 18px;
+}
+
+.account-delete-confirm {
+  padding: 18px 20px;
+  border: 1px solid #f3c9c4;
+  border-radius: 12px;
+  background: #fff8f7;
+}
+
+.account-delete-confirm p {
+  margin-bottom: 18px;
+  line-height: 1.6;
+}

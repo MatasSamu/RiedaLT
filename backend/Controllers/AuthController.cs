@@ -1,4 +1,4 @@
-
+﻿
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -75,27 +75,9 @@ public class AuthController : ControllerBase
             });
         }
 
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier,
-                user.Id.ToString()),
-
-            new(ClaimTypes.GivenName, user.FirstName),
-
-            new(ClaimTypes.Surname, user.LastName),
-
-            new(ClaimTypes.Email, user.Email),
-
-            new(ClaimTypes.Role, user.Role)
-        };
-
-        var identity = new ClaimsIdentity(
-            claims,
-            CookieAuthenticationDefaults.AuthenticationScheme);
-
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity));
+            AuthService.CreatePrincipal(user));
 
         return Ok(user);
     }

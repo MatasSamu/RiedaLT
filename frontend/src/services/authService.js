@@ -91,6 +91,10 @@ export function getCurrentUser() {
   return currentUser;
 }
 
+export function setCurrentUser(user) {
+  currentUser = user;
+}
+
 async function adminUsersRequest(path = "", options = {}) {
   const response = await fetch(`${API_URL}/admin/users${path}`, {
     ...options,

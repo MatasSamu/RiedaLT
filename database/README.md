@@ -49,6 +49,24 @@ ALTER TABLE `nuolaidos_kodas`
 ADD COLUMN `maksimalus panaudojimų skaičius` int DEFAULT NULL;
 ```
 
+Ataskaitų generavimui ir peržiūrai reikalingi papildomi `ataskaita` lentelės
+laukai. Jei duomenų bazė sukurta anksčiau, vieną kartą įvykdyk:
+
+```sql
+ALTER TABLE `ataskaita`
+ADD COLUMN `laikotarpio pradžia` date DEFAULT NULL,
+ADD COLUMN `laikotarpio pabaiga` date DEFAULT NULL,
+ADD COLUMN `turinys` longtext COLLATE utf8mb4_unicode_ci;
+```
+
+Naujienlaiškio tekstas gali būti ilgesnis nei 255 simboliai (iki 5000).
+Jei duomenų bazė sukurta anksčiau, vieną kartą įvykdyk:
+
+```sql
+ALTER TABLE `naujienlaiškis`
+MODIFY COLUMN `tekstas` text COLLATE utf8mb4_unicode_ci NOT NULL;
+```
+
 `riedalt.sql` yra skirtas pradinei instaliacijai ir pakartotinai jį paleidus
 esami duomenys bus ištrinti.
 

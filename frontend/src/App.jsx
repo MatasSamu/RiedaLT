@@ -26,6 +26,11 @@ import LoginPage from "./pages/LoginPage";
 import Reviews from "./pages/ReviewsPage/Reviews";
 import AdminUsers from "./pages/AdminUsersPage/AdminUsers";
 import Payment from "./pages/PaymentPage/Payment";
+import Account from "./pages/AccountPage/Account";
+import ReportsList from "./pages/ReportsPage/ReportsList";
+import ReportGeneration from "./pages/ReportsPage/ReportGeneration";
+import Newsletters from "./pages/NewsletterPage/Newsletters";
+import NewsletterForm from "./pages/NewsletterPage/NewsletterForm";
 
 import "./App.css";
 
@@ -147,6 +152,53 @@ function App() {
           element={
             <RequireAuth user={user} role="admin">
               <AdminUsers />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/account"
+          element={
+            <RequireAuth user={user}>
+              <Account user={user} onAuthChange={setUser} />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/admin/reports"
+          element={
+            <RequireAuth user={user} role="admin">
+              <ReportsList />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/admin/reports/generate"
+          element={
+            <RequireAuth user={user} role="admin">
+              <ReportGeneration />
+            </RequireAuth>
+          }
+        />
+
+        <Route path="/newsletters" element={<Newsletters user={user} />} />
+
+        <Route
+          path="/newsletters/new"
+          element={
+            <RequireAuth user={user} role="admin">
+              <NewsletterForm />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path="/newsletters/:id/edit"
+          element={
+            <RequireAuth user={user} role="admin">
+              <NewsletterForm key="edit" />
             </RequireAuth>
           }
         />

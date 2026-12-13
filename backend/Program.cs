@@ -1,3 +1,4 @@
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -24,6 +25,11 @@ builder.Services.AddScoped<IAdminUsersService, AdminUsersService>();
 builder.Services.AddScoped<PriceCalculationService>();
 builder.Services.AddScoped<ICarManagementService, CarManagementService>();
 builder.Services.AddScoped<IDiscountCodeService, DiscountCodeService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<NewsletterService>();
+builder.Services.AddScoped<ReportCalculationService>();
+builder.Services.AddScoped<ReportGenerationService>();
+builder.Services.AddScoped<ReportViewService>();
 
 builder.Services
     .AddAuthentication(
@@ -57,25 +63,53 @@ builder.Services
         {
             var principal = context.Principal;
             var role = principal?.FindFirstValue(ClaimTypes.Role);
-            if (role is not ("admin" or "employee"))
-                return;
 
             if (!int.TryParse(
                     principal?.FindFirstValue(ClaimTypes.NameIdentifier),
-                    out var employeeId))
+                    out var userId))
             {
-                context.RejectPrincipal();
+                await RejectSessionAsync(context);
                 return;
             }
 
             var db = context.HttpContext.RequestServices
                 .GetRequiredService<RiedaLtContext>();
+            var cancellationToken = context.HttpContext.RequestAborted;
+
+            if (role == "customer")
+            {
+                // A removed customer account ends its login session.
+                var customerActive = await db.Set<Klientas>()
+                    .AsNoTracking()
+                    .AnyAsync(
+                        customer =>
+                            customer.IdKlientas == userId &&
+                            customer.SlaptažodžioMaiša != null &&
+                            !customer.ElPaštas.EndsWith(
+                                AccountService.DeletedEmailDomain),
+                        cancellationToken);
+
+                if (!customerActive)
+                    await RejectSessionAsync(context);
+
+                return;
+            }
+
+            if (role is not ("admin" or "employee"))
+            {
+                await RejectSessionAsync(context);
+                return;
+            }
+
             var positionName = await db.Set<Darbuotojas>()
                 .AsNoTracking()
-                .Where(employee => employee.IdDarbuotojas == employeeId)
+                .Where(employee =>
+                    employee.IdDarbuotojas == userId &&
+                    employee.SlaptažodžioMaiša != null &&
+                    !employee.Elpaštas.EndsWith(
+                        AccountService.DeletedEmailDomain))
                 .Select(employee => employee.PareigosNavigation.Name)
-                .SingleOrDefaultAsync(
-                    context.HttpContext.RequestAborted);
+                .SingleOrDefaultAsync(cancellationToken);
 
             var currentRole = positionName is null
                 ? null
@@ -86,7 +120,7 @@ builder.Services
                     : "employee";
 
             if (currentRole != role)
-                context.RejectPrincipal();
+                await RejectSessionAsync(context);
         };
     });
 
@@ -151,3 +185,10 @@ if (app.Environment.IsDevelopment() &&
 }
 
 app.Run();
+
+static async Task RejectSessionAsync(CookieValidatePrincipalContext context)
+{
+    context.RejectPrincipal();
+    await context.HttpContext.SignOutAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme);
+}

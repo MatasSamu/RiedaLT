@@ -15,6 +15,12 @@ public partial class Ataskaita
 
     public int FkDarbuotojasidDarbuotojas { get; set; }
 
+    public DateTime? LaikotarpioPradžia { get; set; }
+
+    public DateTime? LaikotarpioPabaiga { get; set; }
+
+    public string? Turinys { get; set; }
+
     public virtual Darbuotojas FkDarbuotojasidDarbuotojasNavigation { get; set; } = null!;
 
     public virtual AtaskaitosTipas TipasNavigation { get; set; } = null!;

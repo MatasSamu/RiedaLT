@@ -42,6 +42,10 @@ function Navbar({ user, onAuthChange }) {
 
         <NavLink to="/reviews">Atsiliepimai</NavLink>
 
+        <NavLink to="/newsletters">Naujienlaiškiai</NavLink>
+
+        {user && <NavLink to="/account">Paskyra</NavLink>}
+
         {(isAdmin || isEmployee) && (
           <>
             <span className="navbar-divider" />
@@ -53,6 +57,8 @@ function Navbar({ user, onAuthChange }) {
                 <NavLink to="/admin/discount-codes">Nuolaidų kodai</NavLink>
 
                 <NavLink to="/admin/users">Naudotojų sąrašas</NavLink>
+
+                <NavLink to="/admin/reports">Ataskaitos</NavLink>
               </>
             )}
           </>

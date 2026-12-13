@@ -1,0 +1,67 @@
+.newsletter-page textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid #dfe9e2;
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+.newsletter-counter {
+  display: block;
+  margin-top: 4px;
+  color: #5d6f64;
+  font-size: 12px;
+  text-align: right;
+}
+
+.newsletter-preview .home-subtitle {
+  color: #e16b3d;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.newsletter-preview h2 {
+  margin: 8px 0 14px;
+}
+
+.newsletter-text {
+  color: #1e352b;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.newsletter-meta {
+  margin-top: 18px;
+  color: #5d6f64;
+  font-size: 13px;
+}
+
+.newsletter-list {
+  display: grid;
+  gap: 20px;
+}
+
+.newsletter-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.newsletter-edit-link,
+.newsletter-page .page-heading a {
+  text-decoration: none;
+}
+
+.newsletter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.newsletter-delete-button {
+  padding: 12px 18px;
+}

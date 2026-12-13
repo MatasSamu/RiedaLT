@@ -1436,3 +1436,37 @@
     width: 100%;
   }
 }
+
+/* Bendri pranešimai (paskyra, ataskaitos, naujienlaiškis) */
+.feedback-success,
+.feedback-error,
+.feedback-notice {
+  padding: 13px 17px;
+  border-radius: 9px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.feedback-success {
+  background: #e8f0ea;
+  color: #28543a;
+}
+
+.feedback-error {
+  background: #fcebea;
+  color: #b42318;
+}
+
+.feedback-notice {
+  background: #fff4e5;
+  color: #8a4b0f;
+}
+
+.feedback-error ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.feedback-error p {
+  margin: 6px 0 0;
+}

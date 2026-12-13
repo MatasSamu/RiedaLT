@@ -1,0 +1,115 @@
+.month-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.month-picker-label {
+  color: #405047;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.month-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd9cf;
+  border-radius: 8px;
+  background: #fbfdfb;
+  color: #17231d;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.month-picker-trigger:hover,
+.month-picker-trigger[aria-expanded="true"] {
+  border-color: #e16b3d;
+}
+
+.month-picker-trigger svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #5d6f64;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.month-picker-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: 260px;
+  padding: 14px;
+  border: 1px solid #dfe9e2;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 16px 38px rgba(30, 53, 43, 0.16);
+}
+
+.month-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.month-picker-header strong {
+  color: #1e352b;
+  font-size: 15px;
+}
+
+.month-picker-header button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: #edf1ed;
+  color: #1e352b;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.month-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.month-picker-grid button {
+  padding: 10px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #f4f7f5;
+  color: #1e352b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.month-picker-grid button:hover:not(:disabled) {
+  border-color: #e16b3d;
+}
+
+.month-picker-grid .month-picker-selected {
+  background: #e16b3d;
+  color: #ffffff;
+}
+
+.month-picker-header button:disabled,
+.month-picker-grid button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

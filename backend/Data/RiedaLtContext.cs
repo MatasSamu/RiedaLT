@@ -73,6 +73,15 @@ public partial class RiedaLtContext : DbContext
                 .HasMaxLength(255)
                 .HasColumnName("pavadinimas");
             entity.Property(e => e.Tipas).HasColumnName("tipas");
+            entity.Property(e => e.LaikotarpioPradžia)
+                .HasColumnType("date")
+                .HasColumnName("laikotarpio pradžia");
+            entity.Property(e => e.LaikotarpioPabaiga)
+                .HasColumnType("date")
+                .HasColumnName("laikotarpio pabaiga");
+            entity.Property(e => e.Turinys)
+                .HasColumnType("longtext")
+                .HasColumnName("turinys");
 
             entity.HasOne(d => d.FkDarbuotojasidDarbuotojasNavigation).WithMany(p => p.Ataskaita)
                 .HasForeignKey(d => d.FkDarbuotojasidDarbuotojas)
@@ -379,7 +388,7 @@ public partial class RiedaLtContext : DbContext
                 .HasMaxLength(255)
                 .HasColumnName("pavadinimas");
             entity.Property(e => e.Tekstas)
-                .HasMaxLength(255)
+                .HasColumnType("text")
                 .HasColumnName("tekstas");
             entity.Property(e => e.Tema)
                 .HasMaxLength(255)

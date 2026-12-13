@@ -1,3 +1,5 @@
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RiedaLT.Api.Data;
@@ -13,6 +15,23 @@ public class AuthService
     public AuthService(RiedaLtContext db)
     {
         _db = db;
+    }
+
+    /// <summary>Builds the cookie principal for a signed-in user.</summary>
+    public static ClaimsPrincipal CreatePrincipal(LoginResponse user)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.GivenName, user.FirstName),
+            new(ClaimTypes.Surname, user.LastName),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.Role)
+        };
+
+        return new ClaimsPrincipal(new ClaimsIdentity(
+            claims,
+            CookieAuthenticationDefaults.AuthenticationScheme));
     }
 
     public async Task<bool> RegisterAsync(
