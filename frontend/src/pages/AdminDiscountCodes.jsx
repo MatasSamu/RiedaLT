@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   createAdminDiscountCode,
-  deleteAdminDiscountCode,
-  deactivateAdminDiscountCode,
   getAdminDiscountCodes,
 } from "../services/discountService";
 
@@ -110,46 +108,6 @@ function AdminDiscountCodes() {
       setError(requestError.message);
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function removeCode(id) {
-    const discount = codes.find((item) => item.id === id);
-    if (!discount || !discount.active) return;
-
-    const confirmed = window.confirm(
-      `Ar tikrai norite išjungti kodą ${discount.code}?`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    setError("");
-    try {
-      await deactivateAdminDiscountCode(id);
-      await reloadCodes();
-    } catch (requestError) {
-      setError(requestError.message);
-    }
-  }
-
-  async function deleteCode(id) {
-    const discount = codes.find((item) => item.id === id);
-    if (!discount || discount.uses > 0) return;
-
-    const confirmed = window.confirm(
-      `Ar tikrai visam laikui ištrinti dar nepanaudotą kodą ${discount.code}?`,
-    );
-
-    if (!confirmed) return;
-
-    setError("");
-    try {
-      await deleteAdminDiscountCode(id);
-      await reloadCodes();
-    } catch (requestError) {
-      setError(requestError.message);
     }
   }
 
@@ -266,27 +224,6 @@ function AdminDiscountCodes() {
                   >
                     {status}
                   </span>
-                  <button
-                    type="button"
-                    className="delete-code-button"
-                    onClick={() => removeCode(discount.id)}
-                    disabled={!discount.active}
-                  >
-                    Išjungti
-                  </button>
-                  <button
-                    type="button"
-                    className="delete-code-button"
-                    onClick={() => deleteCode(discount.id)}
-                    disabled={discount.uses > 0}
-                    title={
-                      discount.uses > 0
-                        ? "Panaudoto kodo ištrinti negalima dėl mokėjimų istorijos."
-                        : "Ištrinti nepanaudotą kodą visam laikui."
-                    }
-                  >
-                    Ištrinti
-                  </button>
                 </div>
                 </article>
               );

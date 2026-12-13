@@ -107,18 +107,6 @@ export async function createAdminDiscountCode({
   return mapAdminDiscount(discount);
 }
 
-export function deactivateAdminDiscountCode(id) {
-  return adminDiscountRequest(`/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
-export function deleteAdminDiscountCode(id) {
-  return adminDiscountRequest(`/${encodeURIComponent(id)}/permanent`, {
-    method: "DELETE",
-  });
-}
-
 function getPrefix(amount) {
   if (amount <= 10) {
     return "MA";

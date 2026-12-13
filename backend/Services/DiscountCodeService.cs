@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Data;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using RiedaLT.Api.Data;
@@ -148,56 +147,6 @@ public sealed class DiscountCodeService(RiedaLtContext db)
         await db.SaveChangesAsync(cancellationToken);
 
         return Map(discount, 0);
-    }
-
-    public async Task<bool> DeactivateAsync(
-        int id,
-        CancellationToken cancellationToken)
-    {
-        var discount = await db.Set<NuolaidosKodas>()
-            .FirstOrDefaultAsync(
-                item => item.IdNuolaidosKodas == id,
-                cancellationToken);
-
-        if (discount is null)
-            return false;
-
-        discount.Aktyvus = false;
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
-    }
-
-    public async Task<DiscountCodeDeleteResult> DeletePermanentlyAsync(
-        int id,
-        CancellationToken cancellationToken)
-    {
-        await using var transaction =
-            await db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
-
-        var discount = await db.Set<NuolaidosKodas>()
-            .FirstOrDefaultAsync(
-                item => item.IdNuolaidosKodas == id,
-                cancellationToken);
-
-        if (discount is null)
-            return DiscountCodeDeleteResult.NotFound;
-
-        var hasPayments = await db.Set<Mokėjimas>()
-            .AnyAsync(
-                payment =>
-                    payment.FkNuolaidosKodasidNuolaidosKodas == id,
-                cancellationToken);
-
-        if (hasPayments)
-            return DiscountCodeDeleteResult.HasPayments;
-
-        db.Set<NuolaidosKodas>().Remove(discount);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return DiscountCodeDeleteResult.Deleted;
     }
 
     private static string GenerateCode(decimal amount)
