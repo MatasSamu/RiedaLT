@@ -543,6 +543,7 @@ public class StripePaymentsController(
 
         db.Add(payment);
 
+        reservation.BendraKaina = paidAmount;
         reservation.Būsena = 1;
 
         try
